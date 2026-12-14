@@ -116,6 +116,12 @@ export function SiteFooter({
               <li>
                 <Link href="/terms">Terms of Service</Link>
               </li>
+              <li>
+                <Link href="/refunds">Refund &amp; Billing</Link>
+              </li>
+              <li>
+                <Link href="/cookies">Cookies &amp; Security</Link>
+              </li>
               {socials.map((s) => (
                 <li key={s.label}>
                   <a href={s.url} target="_blank" rel="noopener noreferrer">
@@ -129,9 +135,11 @@ export function SiteFooter({
 
         <div className="footer-bottom">
           <span>{footer.copyright}</span>
-          <div style={{ display: "flex", gap: 18 }}>
-            <Link href="/privacy">Privacy</Link>
+          <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
             <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/refunds">Refunds</Link>
+            <Link href="/cookies">Cookies &amp; Security</Link>
           </div>
         </div>
       </div>
