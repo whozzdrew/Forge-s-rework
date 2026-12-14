@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ExternalLink, Plus, Save, Trash2 } from "lucide-react";
 import type { AdPackage, AdvertisingSettings, SponsorEntry } from "@/lib/types";
@@ -10,6 +11,7 @@ export function AdvertisingManagerClient({
 }: {
   initialAdvertising: AdvertisingSettings;
 }) {
+  const router = useRouter();
   const [adv, setAdv] = useState<AdvertisingSettings>(initialAdvertising);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -28,6 +30,7 @@ export function AdvertisingManagerClient({
         setNotice({ type: "error", text: data.error || "Could not save advertising settings" });
       } else {
         setNotice({ type: "success", text: "Advertising packages, pricing, and sponsors saved live." });
+        router.refresh();
       }
     } finally {
       setSaving(false);

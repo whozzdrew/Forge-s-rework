@@ -50,6 +50,36 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
+      {stats.isEphemeralVercel ? (
+        <div
+          className="alert alert-error"
+          style={{ marginBottom: 22, lineHeight: 1.55 }}
+        >
+          <strong>Database not connected yet (running on temporary /tmp storage):</strong>{" "}
+          Changes saved here will NOT persist across Vercel serverless instances until you connect{" "}
+          <strong>Neon Postgres</strong> in Vercel → Storage → Create Database → Neon and{" "}
+          <strong>Redeploy</strong>.
+        </div>
+      ) : (
+        <div
+          className="mono"
+          style={{
+            marginBottom: 18,
+            fontSize: 12,
+            color: "#30D158",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "5px 12px",
+            borderRadius: 999,
+            background: "rgba(48, 209, 88, 0.1)",
+            border: "1px solid rgba(48, 209, 88, 0.28)",
+          }}
+        >
+          ● DATABASE: {stats.dbMode === "postgres" ? "NEON POSTGRES (PERSISTENT)" : "LOCAL SQLITE"}
+        </div>
+      )}
+
       <div className="grid-4" style={{ marginBottom: 32 }}>
         {cards.map((c) => (
           <Link key={c.label} href={c.href} className="surface-card" style={{ padding: 20 }}>

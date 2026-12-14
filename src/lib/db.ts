@@ -1421,6 +1421,8 @@ export async function getDashboardStats() {
     totalMedia: Number(totalMedia?.c || 0),
     totalDownloads: Number(totalDownloads?.s || 0),
     recentActivity,
+    dbMode: isPostgres() ? ("postgres" as const) : ("sqlite" as const),
+    isEphemeralVercel: process.env.VERCEL === "1" && !isPostgres(),
   };
 }
 

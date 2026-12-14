@@ -15,12 +15,26 @@ export const STORAGE_DOWNLOADS_DIR = IS_VERCEL
   : BUNDLED_DOWNLOADS_DIR;
 
 export function getPostgresUrl(): string {
-  return (
+  const direct =
     process.env.DATABASE_URL ||
     process.env.POSTGRES_URL ||
     process.env.POSTGRES_PRISMA_URL ||
-    ""
-  ).trim();
+    process.env.DATABASE_URL_UNPOOLED ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.NEON_DATABASE_URL;
+  if (direct && direct.trim()) return direct.trim();
+
+  // Support custom prefixes from Vercel Marketplace integrations (e.g. FORGE_DATABASE_URL, STORAGE_POSTGRES_URL)
+  for (const [k, v] of Object.entries(process.env)) {
+    if (
+      v &&
+      (k.endsWith("_DATABASE_URL") || k.endsWith("_POSTGRES_URL")) &&
+      (v.startsWith("postgres://") || v.startsWith("postgresql://"))
+    ) {
+      return v.trim();
+    }
+  }
+  return "";
 }
 
 export function isPostgres(): boolean {
