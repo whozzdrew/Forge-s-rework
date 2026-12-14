@@ -3,6 +3,7 @@ import { getServices } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
 import { AnimatedHeadline, MotionReveal } from "@/components/MotionPrimitives";
 import { ServicesPageClient } from "@/components/ServicesPageClient";
+import { ServicesDemoAndEstimator } from "@/components/ServicesDemoAndEstimator";
 import { SpotlightCard } from "@/components/SpotlightCard";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Development Services",
   description:
-    "Forge engineering studio services: custom web applications, software development, AI integrations, automation systems, and production websites.",
+    "Forge engineering studio services: custom web applications, software development, AI integrations, automation systems, live interactive demos, and instant project estimates.",
 };
 
 const PROCESS_STEPS = [
@@ -49,7 +50,7 @@ export default async function ServicesPage() {
             />
             <MotionReveal delay={0.2} y={14}>
               <p className="lead" style={{ marginTop: 18, maxWidth: 650 }}>
-                The same systems discipline powering Forge API and Forge ADE—available directly to founders and engineering teams shipping ambitious software.
+                The same systems discipline powering Forge ADE and Forge Desktop AI—available directly to founders, businesses, and teams shipping ambitious software.
               </p>
             </MotionReveal>
           </div>
@@ -62,6 +63,9 @@ export default async function ServicesPage() {
           <ServicesPageClient services={services} />
         </div>
       </section>
+
+      {/* LIVE INTERACTIVE CLIENT DEMOS + INSTANT QUOTE ESTIMATOR */}
+      <ServicesDemoAndEstimator />
 
       {/* HOW WE SHIP */}
       <section className="section">
