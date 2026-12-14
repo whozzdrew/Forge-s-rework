@@ -11,6 +11,7 @@ const ALLOWED_KEYS = new Set([
   "seo",
   "statuses",
   "advertising",
+  "partners",
 ]);
 
 export async function GET(

@@ -13,6 +13,7 @@ import {
   type HomepageContent,
   type MediaAsset,
   type NavigationSettings,
+  type PartnersSettings,
   type Project,
   type ProjectDownload,
   type SEOSettings,
@@ -649,6 +650,60 @@ function seedIfEmpty(db: Database.Database) {
     );
   }
 
+  // Ensure partners setting exists
+  const partnersRow = db
+    .prepare("SELECT key FROM site_settings WHERE key = 'partners'")
+    .get();
+  if (!partnersRow) {
+    const defaultPartners: PartnersSettings = {
+      eyebrow: "Forge Partner Network",
+      headline: "Building the next generation of developer software together.",
+      description:
+        "We collaborate with infrastructure providers, toolmakers, research teams, and engineering studios that share our commitment to speed, clarity, and technical craft.",
+      tracks: [
+        {
+          title: "Technology Partners",
+          tag: "Integrations",
+          description:
+            "Integrate your runtimes, model providers, cloud platforms, or developer services directly into Forge ADE, Forge Desktop AI, and Forge IDE.",
+          perks: [
+            "Native integration & co-engineered connectors",
+            "Joint technical documentation and starter templates",
+            "Co-marketing across Forge release announcements",
+          ],
+        },
+        {
+          title: "Enterprise & Agency Partners",
+          tag: "Delivery",
+          description:
+            "Partner with the Forge engineering studio to deliver custom AI systems, web applications, and developer platforms for your clients.",
+          perks: [
+            "Dedicated senior engineering collaboration",
+            "Priority architecture reviews & technical advisory",
+            "Flexible co-delivery or white-label engagements",
+          ],
+        },
+        {
+          title: "Ecosystem & Launch Partners",
+          tag: "Community",
+          description:
+            "Collaborate on open-source tooling, developer workshops, benchmarks, and product launches reaching technical builders.",
+          perks: [
+            "Featured partner placement on Forge /partners",
+            "Early access to upcoming Forge Desktop AI & IDE builds",
+            "Direct channel with the core Forge engineering team",
+          ],
+        },
+      ],
+      partners: [],
+    };
+    db.prepare("INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)").run(
+      "partners",
+      JSON.stringify(defaultPartners),
+      now
+    );
+  }
+
   // Remove retired Forge API seed if still present on existing DB
   db.prepare("DELETE FROM projects WHERE id = 'proj-forge-api' OR slug = 'forge-api'").run();
 
@@ -1205,6 +1260,7 @@ export function getSiteBundle(): SiteBundle {
     seo: map.get("seo") as SEOSettings,
     statuses: (map.get("statuses") as CustomStatusDefinition[]) || DEFAULT_STATUSES,
     advertising: map.get("advertising") as AdvertisingSettings,
+    partners: map.get("partners") as PartnersSettings,
   };
 }
 

@@ -280,6 +280,25 @@ export interface ActivityEntry {
   created_at: string;
 }
 
+export interface PartnerEntry {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  logo_url: string;
+  website_url: string;
+  featured?: boolean;
+  active: boolean;
+}
+
+export interface PartnersSettings {
+  eyebrow: string;
+  headline: string;
+  description: string;
+  tracks: { title: string; tag: string; description: string; perks: string[] }[];
+  partners: PartnerEntry[];
+}
+
 export interface SiteBundle {
   branding: BrandingSettings;
   homepage: HomepageContent;
@@ -288,6 +307,7 @@ export interface SiteBundle {
   seo: SEOSettings;
   statuses: CustomStatusDefinition[];
   advertising: AdvertisingSettings;
+  partners: PartnersSettings;
 }
 
 export const DEFAULT_STATUSES: CustomStatusDefinition[] = [

@@ -99,6 +99,12 @@ export function SiteFooter({
             <h3 className="footer-col-title">Company & Resources</h3>
             <ul className="footer-links">
               <li>
+                <Link href="/partners">Partners</Link>
+              </li>
+              <li>
+                <Link href="/advertise">Advertise</Link>
+              </li>
+              <li>
                 <Link href="/contact">Contact</Link>
               </li>
               <li>
