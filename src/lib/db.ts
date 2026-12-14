@@ -495,7 +495,9 @@ function seedIfEmpty(db: Database.Database) {
       links: [
         { label: "Projects", href: "/projects" },
         { label: "Services", href: "/services" },
+        { label: "Partners", href: "/partners" },
         { label: "Advertise", href: "/advertise" },
+        { label: "Donate", href: "/donate" },
         { label: "Contact", href: "/contact" },
       ],
       cta_label: "Start a Project",
@@ -565,11 +567,20 @@ function seedIfEmpty(db: Database.Database) {
       .get() as { value_json: string } | undefined;
     if (nRow) {
       const nav = safeJsonParse<NavigationSettings>(nRow.value_json, { links: [], cta_label: "", cta_href: "/contact" });
-      if (!nav.links?.some((l) => l.href === "/advertise")) {
-        const contactIdx = nav.links.findIndex((l) => l.href === "/contact");
-        const nextLinks = [...nav.links];
-        if (contactIdx >= 0) nextLinks.splice(contactIdx, 0, { label: "Advertise", href: "/advertise" });
-        else nextLinks.push({ label: "Advertise", href: "/advertise" });
+      let navChanged = false;
+      const nextLinks = [...(nav.links || [])];
+      const ensureLink = (label: string, href: string) => {
+        if (!nextLinks.some((l) => l.href === href)) {
+          const contactIdx = nextLinks.findIndex((l) => l.href === "/contact");
+          if (contactIdx >= 0) nextLinks.splice(contactIdx, 0, { label, href });
+          else nextLinks.push({ label, href });
+          navChanged = true;
+        }
+      };
+      ensureLink("Partners", "/partners");
+      ensureLink("Advertise", "/advertise");
+      ensureLink("Donate", "/donate");
+      if (navChanged) {
         nav.links = nextLinks;
         db.prepare("UPDATE site_settings SET value_json = ?, updated_at = ? WHERE key = 'navigation'").run(
           JSON.stringify(nav),

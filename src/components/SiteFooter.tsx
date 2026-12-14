@@ -111,12 +111,6 @@ export function SiteFooter({
                 <Link href="/contact">Contact</Link>
               </li>
               <li>
-                <a href="/llms.txt">llms.txt</a>
-              </li>
-              <li>
-                <a href="/llms-full.txt">llms-full.txt</a>
-              </li>
-              <li>
                 <Link href="/privacy">Privacy Policy</Link>
               </li>
               <li>

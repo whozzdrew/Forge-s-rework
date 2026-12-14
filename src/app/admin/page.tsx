@@ -115,10 +115,11 @@ export default async function AdminOverviewPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {[
               { title: "Manage Projects & Downloads", desc: "Create products, toggle status, upload release packages", href: "/admin/projects" },
-              { title: "Manage Agency Services", desc: "Update offerings, pricing, features, and visibility", href: "/admin/services" },
-              { title: "Brand Assets & Theme Colors", desc: "Replace logos, favicon, and primary brand colors", href: "/admin/branding" },
+              { title: "Manage Partners", desc: "Add, edit, or remove partners displayed on /partners", href: "/admin/partners" },
+              { title: "Manage Agency Services & Pricing", desc: "Update offerings, inline pricing, features, and visibility", href: "/admin/services" },
+              { title: "Manage Advertise & Sponsors", desc: "Edit sponsorship tiers, pricing, and active sponsors", href: "/admin/advertising" },
+              { title: "Themes, Style Variants & Branding", desc: "Switch themes, layout styles, backgrounds, logos & statuses", href: "/admin/branding" },
               { title: "Review Client Inquiries", desc: "Read project briefs and track inquiry status", href: "/admin/contacts" },
-              { title: "SEO & AI Discoverability", desc: "Configure meta tags, indexing, and inspect llms.txt", href: "/admin/seo" },
             ].map((item) => (
               <Link
                 key={item.href}

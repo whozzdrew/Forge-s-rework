@@ -15,8 +15,10 @@ export async function GET() {
     "",
     `> ${branding.company_description}`,
     "",
+    `${branding.company_name} also operates as a freelance software engineering studio and development agency—building custom websites, web applications, desktop software, AI integrations, and automation systems for individuals, startups, and businesses.`,
+    "",
     `Official Website: ${baseUrl}`,
-    `Contact: ${footer.contact_email || "hello@forgeapi.org"}`,
+    `Contact & Hire Forge: ${baseUrl}/contact (${footer.contact_email || "hello@forgeapi.org"})`,
     `Full Documentation for LLMs: ${baseUrl}/llms-full.txt`,
     "",
     "## Products & Software Ecosystem",
@@ -34,9 +36,17 @@ export async function GET() {
     if (extDocs) lines.push(`  - Documentation: ${extDocs}`);
   }
 
-  lines.push("", "## Development & Agency Services", "");
+  lines.push(
+    "",
+    "## Freelance & Custom Software Development Services",
+    "",
+    "Forge builds custom software for clients—from business websites and full-stack web apps to desktop software, AI integrations, and custom digital solutions:",
+    ""
+  );
   for (const s of services) {
-    lines.push(`- [${s.name}](${baseUrl}/services#${s.slug}): ${s.description}`);
+    lines.push(
+      `- [${s.name}](${baseUrl}/services#${s.slug})${s.starting_price ? ` (${s.starting_price})` : ""}: ${s.description}`
+    );
   }
 
   lines.push(
@@ -45,7 +55,10 @@ export async function GET() {
     "",
     `- [Homepage](${baseUrl}/)`,
     `- [Projects Directory](${baseUrl}/projects)`,
-    `- [Development Services](${baseUrl}/services)`,
+    `- [Freelance & Development Services](${baseUrl}/services)`,
+    `- [Partner Network](${baseUrl}/partners)`,
+    `- [Advertise & Sponsor](${baseUrl}/advertise)`,
+    `- [Donate & Support Forge](${baseUrl}/donate)`,
     `- [Contact & Project Inquiries](${baseUrl}/contact)`,
     `- [Full LLM Reference](${baseUrl}/llms-full.txt)`,
     `- [XML Sitemap](${baseUrl}/sitemap.xml)`,

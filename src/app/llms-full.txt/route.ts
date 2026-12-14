@@ -15,6 +15,8 @@ export async function GET() {
     "",
     `> ${branding.company_description}`,
     "",
+    `${branding.company_name} develops its own software products and also works as a freelance software development studio—building custom websites, web applications, desktop apps, AI integrations, and tailored software for clients.`,
+    "",
     `- **Company Name**: ${branding.company_name}`,
     `- **Tagline**: ${branding.company_tagline}`,
     `- **Website**: ${baseUrl}`,
