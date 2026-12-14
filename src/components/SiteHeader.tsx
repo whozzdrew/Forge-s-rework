@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { ArrowRight, Menu, X } from "lucide-react";
 import type { BrandingSettings, NavigationSettings } from "@/lib/types";
 
@@ -40,15 +41,17 @@ export function SiteHeader({
         <div className="container">
           <div className="header-pill">
             <Link href="/" className="brand-link" aria-label={branding.company_name}>
-              {branding.main_logo_url ? (
+              {branding.main_logo_url && (
                 <img
                   src={branding.main_logo_url}
                   alt={branding.company_name}
                   className="brand-logo-img"
+                  style={{ height: 28, width: 28, objectFit: "contain" }}
                 />
-              ) : (
-                <span>{branding.company_name}</span>
               )}
+              <span style={{ fontWeight: 600, fontSize: 15.5, letterSpacing: "-0.03em" }}>
+                {branding.company_name}
+              </span>
             </Link>
 
             <nav className="nav-links" aria-label="Main navigation">
@@ -62,7 +65,22 @@ export function SiteHeader({
                     key={item.href}
                     href={item.href}
                     className={`nav-link ${active ? "active" : ""}`}
+                    style={{ position: "relative" }}
                   >
+                    {active && (
+                      <motion.span
+                        layoutId="header-active-pill"
+                        transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          borderRadius: 9999,
+                          background: "rgba(255,255,255,0.11)",
+                          border: "1px solid rgba(255,255,255,0.12)",
+                          zIndex: -1,
+                        }}
+                      />
+                    )}
                     {item.label}
                   </Link>
                 );

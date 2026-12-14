@@ -221,19 +221,19 @@ function seedIfEmpty(db: Database.Database) {
     const seedMedia = [
       {
         id: "forge-logo",
-        filename: "forge-logo.svg",
-        original_name: "forge-logo.svg",
-        mime_type: "image/svg+xml",
+        filename: "forge-official-logo.png",
+        original_name: "forge-official-logo.png",
+        mime_type: "image/png",
         category: "company_logo",
-        alt_text: "Forge primary wordmark logo",
+        alt_text: "Forge official 3D logo",
       },
       {
         id: "forge-mark",
-        filename: "forge-mark.svg",
-        original_name: "forge-mark.svg",
-        mime_type: "image/svg+xml",
+        filename: "forge-official-logo.png",
+        original_name: "forge-official-logo.png",
+        mime_type: "image/png",
         category: "company_logo",
-        alt_text: "Forge geometric mark",
+        alt_text: "Forge official mark",
       },
       {
         id: "forge-api-cover",
@@ -275,6 +275,15 @@ function seedIfEmpty(db: Database.Database) {
     for (const m of seedMedia) {
       const size = fileSizeOrZero(path.join(STORAGE_MEDIA_DIR, m.filename));
       insertMedia.run(m.id, m.filename, m.original_name, m.mime_type, size, m.category, m.alt_text, now);
+    }
+  } else {
+    // Auto-upgrade legacy SVG placeholders to the official Forge logo when present
+    const officialPath = path.join(STORAGE_MEDIA_DIR, "forge-official-logo.png");
+    if (fs.existsSync(officialPath)) {
+      const officialSize = fileSizeOrZero(officialPath);
+      db.prepare(
+        "UPDATE media SET filename = ?, original_name = ?, mime_type = ?, size_bytes = ? WHERE id IN ('forge-logo', 'forge-mark') AND filename IN ('forge-logo.svg', 'forge-mark.svg')"
+      ).run("forge-official-logo.png", "forge-official-logo.png", "image/png", officialSize);
     }
   }
 

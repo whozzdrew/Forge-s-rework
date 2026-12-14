@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Search } from "lucide-react";
-import { PROJECT_STATUS_META, type Project, type ProjectStatus } from "@/lib/types";
-import { StatusBadge } from "./StatusBadge";
+import { AnimatePresence, motion } from "framer-motion";
+import { Search } from "lucide-react";
+import { type Project, type ProjectStatus } from "@/lib/types";
+import { ProjectCinematicShowcase } from "./ProjectCinematicShowcase";
 
 const STANDARD_CATEGORIES = [
   "All",
@@ -59,16 +59,38 @@ export function ProjectsDirectoryClient({ projects }: { projects: Project[] }) {
     <div>
       <div className="filter-bar">
         <div className="filter-pills" role="group" aria-label="Filter by category">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`filter-pill ${category === cat ? "active" : ""}`}
-              onClick={() => setCategory(cat)}
-            >
-              {cat}
-            </button>
-          ))}
+          {categories.map((cat) => {
+            const active = category === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                className="filter-pill"
+                style={{
+                  position: "relative",
+                  color: active ? "#000000" : "var(--text-secondary)",
+                  borderColor: active ? "transparent" : "var(--border)",
+                  background: "transparent",
+                }}
+                onClick={() => setCategory(cat)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="projects-cat-pill"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      borderRadius: 9999,
+                      background: "#f5f5f7",
+                      zIndex: 0,
+                    }}
+                  />
+                )}
+                <span style={{ position: "relative", zIndex: 1 }}>{cat}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div style={{ position: "relative", minWidth: 240, flex: "0 1 280px" }}>
@@ -76,7 +98,7 @@ export function ProjectsDirectoryClient({ projects }: { projects: Project[] }) {
             size={15}
             style={{
               position: "absolute",
-              left: 12,
+              left: 13,
               top: "50%",
               transform: "translateY(-50%)",
               color: "var(--text-muted)",
@@ -89,7 +111,7 @@ export function ProjectsDirectoryClient({ projects }: { projects: Project[] }) {
             placeholder="Search products, tags..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            style={{ paddingLeft: 36, height: 38 }}
+            style={{ paddingLeft: 38, height: 40, borderRadius: 9999 }}
             aria-label="Search projects"
           />
         </div>
@@ -102,7 +124,7 @@ export function ProjectsDirectoryClient({ projects }: { projects: Project[] }) {
           justifyContent: "space-between",
           gap: 12,
           flexWrap: "wrap",
-          marginBottom: 28,
+          marginBottom: 48,
         }}
       >
         <div className="filter-pills" role="group" aria-label="Filter by status">
@@ -111,7 +133,7 @@ export function ProjectsDirectoryClient({ projects }: { projects: Project[] }) {
               key={sf.key}
               type="button"
               className={`filter-pill ${status === sf.key ? "active" : ""}`}
-              style={{ fontSize: 12, padding: "4px 10px" }}
+              style={{ fontSize: 12, padding: "5px 12px" }}
               onClick={() => setStatus(sf.key)}
             >
               {sf.label}
@@ -123,104 +145,46 @@ export function ProjectsDirectoryClient({ projects }: { projects: Project[] }) {
         </span>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="surface-card" style={{ textAlign: "center", padding: 56 }}>
-          <h3 className="h3" style={{ marginBottom: 8 }}>
-            No matching projects
-          </h3>
-          <p style={{ color: "var(--text-secondary)", margin: "0 0 18px" }}>
-            Try adjusting your category, status filter, or search terms.
-          </p>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              setQuery("");
-              setCategory("All");
-              setStatus("all");
-            }}
+      <AnimatePresence mode="wait">
+        {filtered.length === 0 ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="surface-card"
+            style={{ textAlign: "center", padding: 64 }}
           >
-            Reset filters
-          </button>
-        </div>
-      ) : (
-        <div className="grid-2" style={{ gap: 24 }}>
-          {filtered.map((project) => {
-            const meta = PROJECT_STATUS_META[project.status];
-            return (
-              <Link
-                key={project.id}
-                href={`/projects/${project.slug}`}
-                className="project-card page-enter"
-              >
-                <div className="project-card-cover">
-                  {project.cover_url ? (
-                    <img src={project.cover_url} alt={project.name} />
-                  ) : (
-                    <div
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      {project.name}
-                    </div>
-                  )}
-                </div>
-
-                <div className="project-card-body">
-                  <div className="project-card-top">
-                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      {project.logo_url && (
-                        <img
-                          src={project.logo_url}
-                          alt=""
-                          style={{ width: 24, height: 24, borderRadius: 4, objectFit: "contain" }}
-                        />
-                      )}
-                      <div>
-                        <h2 className="h3">{project.name}</h2>
-                      </div>
-                    </div>
-                    <StatusBadge status={project.status} />
-                  </div>
-
-                  <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                    {project.category}
-                    {project.release_version ? ` · ${project.release_version}` : ""}
-                    {project.featured ? " · Featured" : ""}
-                  </div>
-
-                  <p style={{ margin: 0, fontSize: 14, color: "var(--text-secondary)" }}>
-                    {project.short_description}
-                  </p>
-
-                  {project.tags.length > 0 && (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-                      {project.tags.slice(0, 4).map((tag) => (
-                        <span key={tag} className="tag">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="project-card-footer">
-                    <span>
-                      {meta?.downloadable ? "View details & downloads" : "View product details"}
-                    </span>
-                    <ArrowUpRight size={15} />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+            <h3 className="h3" style={{ marginBottom: 8 }}>
+              No matching projects
+            </h3>
+            <p style={{ color: "var(--text-secondary)", margin: "0 0 20px" }}>
+              Try adjusting your category, status filter, or search terms.
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setQuery("");
+                setCategory("All");
+                setStatus("all");
+              }}
+            >
+              Reset filters
+            </button>
+          </motion.div>
+        ) : (
+          <motion.div
+            key={`${category}-${status}-${query}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.28 }}
+          >
+            <ProjectCinematicShowcase projects={filtered} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
 import { getServices } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
-import { ContactForm } from "@/components/ContactForm";
-import { Reveal } from "@/components/Reveal";
+import { AnimatedHeadline, MotionReveal } from "@/components/MotionPrimitives";
+import { ServicesPageClient } from "@/components/ServicesPageClient";
+import { SpotlightCard } from "@/components/SpotlightCard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,142 +13,93 @@ export const metadata: Metadata = {
     "Forge engineering studio services: custom web applications, software development, AI integrations, automation systems, and production websites.",
 };
 
+const PROCESS_STEPS = [
+  {
+    step: "01",
+    title: "Architecture & Spec",
+    desc: "We align on domain requirements, data models, technical boundaries, and milestone deliverables before writing production code.",
+  },
+  {
+    step: "02",
+    title: "Engineering Sprints",
+    desc: "Weekly deployable builds with clean TypeScript/Rust/Go engineering, automated verification, and direct access to the engineers.",
+  },
+  {
+    step: "03",
+    title: "Production Launch & Ownership",
+    desc: "Full source ownership, deployment configuration, observability, and clean handoff so your team can operate confidently.",
+  },
+];
+
 export default function ServicesPage() {
   const services = getServices(true);
 
   return (
     <PublicShell>
-      <section className="section-tight" style={{ paddingTop: 64 }}>
-        <div className="container">
-          <div style={{ maxWidth: 720, marginBottom: 48 }}>
-            <span className="eyebrow">Engineering Studio & Agency</span>
-            <h1 className="h1" style={{ fontSize: "clamp(2rem, 4.2vw, 3.2rem)" }}>
-              Software engineering and AI systems built for production.
-            </h1>
-            <p className="lead" style={{ marginTop: 16 }}>
-              We bring the same systems discipline behind Forge API and Forge ADE to client engagements—shipping maintainable websites, web applications, desktop software, and AI integrations.
-            </p>
-          </div>
-
-          <div className="grid-2" style={{ gap: 24 }}>
-            {services.map((svc, idx) => (
-              <Reveal key={svc.id} delay={idx * 55}>
-                <article
-                  id={svc.slug}
-                  className="surface-card"
-                  style={{ height: "100%", display: "flex", flexDirection: "column", gap: 16 }}
-                >
-                  {svc.cover_url && (
-                    <div
-                      style={{
-                        borderRadius: "var(--radius-sm)",
-                        overflow: "hidden",
-                        border: "1px solid var(--border)",
-                        aspectRatio: "16 / 9",
-                      }}
-                    >
-                      <img
-                        src={svc.cover_url}
-                        alt={svc.name}
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                      />
-                    </div>
-                  )}
-
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-                    <h2 className="h3" style={{ fontSize: "1.28rem" }}>
-                      {svc.name}
-                    </h2>
-                    {svc.starting_price && (
-                      <span className="mono" style={{ fontSize: 12, color: "var(--accent)", whiteSpace: "nowrap" }}>
-                        {svc.starting_price}
-                      </span>
-                    )}
-                  </div>
-
-                  <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14.5 }}>
-                    {svc.description}
-                  </p>
-
-                  {svc.features.length > 0 && (
-                    <ul
-                      style={{
-                        listStyle: "none",
-                        padding: 0,
-                        margin: "4px 0 0",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 8,
-                      }}
-                    >
-                      {svc.features.map((feat, i) => (
-                        <li
-                          key={i}
-                          style={{
-                            fontSize: 13.5,
-                            color: "var(--text-secondary)",
-                            display: "flex",
-                            alignItems: "flex-start",
-                            gap: 9,
-                          }}
-                        >
-                          <Check size={15} style={{ color: "var(--accent)", marginTop: 3, flexShrink: 0 }} />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <div style={{ marginTop: "auto", paddingTop: 14, borderTop: "1px solid var(--border)" }}>
-                    <Link
-                      href={svc.cta_url || `#inquiry`}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      {svc.cta_label || "Discuss this service"}
-                      <ArrowRight size={14} className="arrow-right" />
-                    </Link>
-                  </div>
-                </article>
-              </Reveal>
-            ))}
+      {/* CINEMATIC SERVICES HERO */}
+      <section className="hero" style={{ paddingBottom: 56 }}>
+        <div className="hero-spotlight" aria-hidden="true" />
+        <div className="container hero-inner">
+          <div className="hero-copy">
+            <span className="eyebrow">Forge Engineering Studio</span>
+            <AnimatedHeadline
+              text="Production software & AI systems engineered to last."
+              className="h1 pro-titanium-text"
+              as="h1"
+            />
+            <MotionReveal delay={0.2} y={14}>
+              <p className="lead" style={{ marginTop: 18, maxWidth: 650 }}>
+                The same systems discipline powering Forge API and Forge ADE—available directly to founders and engineering teams shipping ambitious software.
+              </p>
+            </MotionReveal>
           </div>
         </div>
       </section>
 
-      {/* INQUIRY SECTION */}
-      <section className="section" id="inquiry">
+      {/* INTERACTIVE STUDIO SERVICES EXPLORER + INQUIRY */}
+      <section className="section" style={{ paddingTop: 64 }}>
         <div className="container">
-          <div className="grid-2" style={{ gap: 48, alignItems: "start" }}>
-            <Reveal>
-              <span className="eyebrow">Start an Engagement</span>
-              <h2 className="h2">Tell us what you are building.</h2>
-              <p className="lead" style={{ marginTop: 14 }}>
-                Share your goals, technical stack, and timeline. An engineer from Forge will review your brief and follow up directly—no sales scripts.
-              </p>
-              <div
-                style={{
-                  marginTop: 28,
-                  paddingTop: 24,
-                  borderTop: "1px solid var(--border)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 12,
-                  fontSize: 14,
-                  color: "var(--text-secondary)",
-                }}
-              >
-                <div>
-                  <strong style={{ color: "var(--text)" }}>Direct engineering communication</strong> — work directly with the engineers writing and shipping the code.
-                </div>
-                <div>
-                  <strong style={{ color: "var(--text)" }}>Clear scope & milestones</strong> — structured deliverables, staging previews, and full source ownership.
-                </div>
-              </div>
-            </Reveal>
+          <ServicesPageClient services={services} />
+        </div>
+      </section>
 
-            <Reveal delay={80}>
-              <ContactForm serviceNames={services.map((s) => s.name)} />
-            </Reveal>
+      {/* HOW WE SHIP */}
+      <section className="section">
+        <div className="container">
+          <MotionReveal>
+            <div style={{ maxWidth: 620, marginBottom: 44 }}>
+              <span className="eyebrow">Delivery Process</span>
+              <h2 className="h2 pro-titanium-text">How we take systems from spec to production.</h2>
+            </div>
+          </MotionReveal>
+
+          <div className="grid-3">
+            {PROCESS_STEPS.map((p, idx) => (
+              <MotionReveal key={p.step} delay={idx * 0.08}>
+                <SpotlightCard style={{ padding: 30, height: "100%" }}>
+                  <span
+                    className="mono"
+                    style={{
+                      fontSize: 12,
+                      color: "var(--titanium)",
+                      display: "inline-block",
+                      padding: "4px 10px",
+                      borderRadius: 9999,
+                      border: "1px solid rgba(255,255,255,0.14)",
+                      marginBottom: 18,
+                    }}
+                  >
+                    PHASE {p.step}
+                  </span>
+                  <h3 className="h3" style={{ marginBottom: 10 }}>
+                    {p.title}
+                  </h3>
+                  <p style={{ margin: 0, fontSize: 14, color: "var(--text-secondary)" }}>
+                    {p.desc}
+                  </p>
+                </SpotlightCard>
+              </MotionReveal>
+            ))}
           </div>
         </div>
       </section>

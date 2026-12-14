@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { getProjects, getServices, getSiteBundle } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
 import { EcosystemShowcase } from "@/components/EcosystemShowcase";
 import { LiveApiPlayground } from "@/components/LiveApiPlayground";
-import { Reveal } from "@/components/Reveal";
+import {
+  AnimatedHeadline,
+  FloatingLogoMark,
+  MotionReveal,
+} from "@/components/MotionPrimitives";
+import { ProjectCinematicShowcase } from "@/components/ProjectCinematicShowcase";
 import { ScrollPerspectiveStage } from "@/components/ScrollPerspectiveStage";
 import { SpotlightCard } from "@/components/SpotlightCard";
-import { StatusBadge } from "@/components/StatusBadge";
 import { TechMarquee } from "@/components/TechMarquee";
 
 export const dynamic = "force-dynamic";
@@ -45,22 +49,33 @@ export default function HomePage() {
         <div className="hero-spotlight" aria-hidden="true" />
         <div className="container hero-inner">
           <div className="hero-copy">
+            {branding.main_logo_url && (
+              <FloatingLogoMark src={branding.main_logo_url} alt={branding.company_name} size={46} />
+            )}
             <span className="eyebrow">
               {branding.company_name} · {branding.company_tagline}
             </span>
-            <h1 className="h1 pro-titanium-text">{homepage.hero_headline}</h1>
-            <p className="lead" style={{ marginTop: 20, maxWidth: 660 }}>
-              {homepage.hero_description}
-            </p>
-            <div className="hero-actions">
-              <Link href={homepage.hero_primary_cta_url || "/projects"} className="btn btn-primary">
-                {homepage.hero_primary_cta_label || "Explore Projects"}
-                <ArrowRight size={15} className="arrow-right" />
-              </Link>
-              <Link href={homepage.hero_secondary_cta_url || "/services"} className="btn btn-secondary">
-                {homepage.hero_secondary_cta_label || "Development Services"}
-              </Link>
-            </div>
+            <AnimatedHeadline
+              text={homepage.hero_headline}
+              className="h1 pro-titanium-text"
+              as="h1"
+            />
+            <MotionReveal delay={0.22} y={14}>
+              <p className="lead" style={{ marginTop: 20, maxWidth: 650 }}>
+                {homepage.hero_description}
+              </p>
+            </MotionReveal>
+            <MotionReveal delay={0.3} y={14}>
+              <div className="hero-actions">
+                <Link href={homepage.hero_primary_cta_url || "/projects"} className="btn btn-primary">
+                  {homepage.hero_primary_cta_label || "Explore Projects"}
+                  <ArrowRight size={15} className="arrow-right" />
+                </Link>
+                <Link href={homepage.hero_secondary_cta_url || "/services"} className="btn btn-secondary">
+                  {homepage.hero_secondary_cta_label || "Development Services"}
+                </Link>
+              </div>
+            </MotionReveal>
           </div>
 
           <ScrollPerspectiveStage>
@@ -75,7 +90,7 @@ export default function HomePage() {
       {/* COMPANY INTRODUCTION */}
       <section className="section">
         <div className="container">
-          <Reveal>
+          <MotionReveal>
             <div style={{ maxWidth: 780, marginBottom: 56 }}>
               <span className="eyebrow">{homepage.intro_eyebrow}</span>
               <h2 className="h2 pro-titanium-text">{homepage.intro_heading}</h2>
@@ -83,12 +98,12 @@ export default function HomePage() {
                 {homepage.intro_body}
               </p>
             </div>
-          </Reveal>
+          </MotionReveal>
 
           {homepage.intro_highlights && homepage.intro_highlights.length > 0 && (
             <div className="grid-3">
               {homepage.intro_highlights.map((item, idx) => (
-                <Reveal key={idx} delay={idx * 80}>
+                <MotionReveal key={idx} delay={idx * 0.08}>
                   <SpotlightCard style={{ padding: 30, height: "100%" }}>
                     <div
                       className="mono"
@@ -116,17 +131,17 @@ export default function HomePage() {
                       {item.detail}
                     </p>
                   </SpotlightCard>
-                </Reveal>
+                </MotionReveal>
               ))}
             </div>
           )}
         </div>
       </section>
 
-      {/* FEATURED PROJECTS — ASYMMETRIC APPLE PRO BENTO */}
+      {/* FEATURED PROJECTS — CINEMATIC 3D APPLE PRO SHOWCASE */}
       <section className="section">
         <div className="container">
-          <Reveal>
+          <MotionReveal>
             <div
               style={{
                 display: "flex",
@@ -134,7 +149,7 @@ export default function HomePage() {
                 justifyContent: "space-between",
                 gap: 24,
                 flexWrap: "wrap",
-                marginBottom: 48,
+                marginBottom: 68,
               }}
             >
               <div style={{ maxWidth: 640 }}>
@@ -149,7 +164,7 @@ export default function HomePage() {
                 <ArrowRight size={15} className="arrow-right" />
               </Link>
             </div>
-          </Reveal>
+          </MotionReveal>
 
           {featuredProjects.length === 0 ? (
             <SpotlightCard style={{ textAlign: "center", padding: 52 }}>
@@ -158,74 +173,7 @@ export default function HomePage() {
               </p>
             </SpotlightCard>
           ) : (
-            <div className="bento-projects">
-              {featuredProjects.map((project, idx) => {
-                const spanClass =
-                  idx % 4 === 0 || idx % 4 === 3 ? "bento-span-7" : "bento-span-5";
-                return (
-                  <Reveal key={project.id} delay={idx * 75} className={spanClass}>
-                    <Link
-                      href={`/projects/${project.slug}`}
-                      className="project-card"
-                      style={{ height: "100%" }}
-                    >
-                      <div className="project-card-cover">
-                        {project.cover_url ? (
-                          <img src={project.cover_url} alt={project.name} />
-                        ) : (
-                          <div
-                            style={{
-                              width: "100%",
-                              height: "100%",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              color: "var(--text-muted)",
-                            }}
-                          >
-                            {project.name}
-                          </div>
-                        )}
-                      </div>
-                      <div className="project-card-body">
-                        <div className="project-card-top">
-                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                            {project.logo_url && (
-                              <img
-                                src={project.logo_url}
-                                alt=""
-                                style={{
-                                  width: 22,
-                                  height: 22,
-                                  borderRadius: 5,
-                                  objectFit: "contain",
-                                }}
-                              />
-                            )}
-                            <h3 className="h3">{project.name}</h3>
-                          </div>
-                          <StatusBadge status={project.status} />
-                        </div>
-
-                        <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                          {project.category}
-                          {project.release_version ? ` · ${project.release_version}` : ""}
-                        </div>
-
-                        <p style={{ margin: 0, fontSize: 14, color: "var(--text-secondary)" }}>
-                          {project.short_description}
-                        </p>
-
-                        <div className="project-card-footer">
-                          <span>Inspect architecture & releases</span>
-                          <ArrowUpRight size={15} />
-                        </div>
-                      </div>
-                    </Link>
-                  </Reveal>
-                );
-              })}
-            </div>
+            <ProjectCinematicShowcase projects={featuredProjects} />
           )}
         </div>
       </section>
@@ -233,7 +181,7 @@ export default function HomePage() {
       {/* INTERACTIVE LIVE API PLAYGROUND */}
       <section className="section">
         <div className="container">
-          <Reveal>
+          <MotionReveal>
             <div style={{ maxWidth: 680, marginBottom: 42 }}>
               <span className="eyebrow">Interactive Infrastructure</span>
               <h2 className="h2 pro-titanium-text">
@@ -243,27 +191,27 @@ export default function HomePage() {
                 Switch policies below to simulate how Forge API routes traffic across providers with sub-12ms gateway overhead and zero client errors on 429 rate limits.
               </p>
             </div>
-          </Reveal>
+          </MotionReveal>
 
-          <Reveal delay={90}>
+          <MotionReveal delay={0.1}>
             <LiveApiPlayground />
-          </Reveal>
+          </MotionReveal>
         </div>
       </section>
 
       {/* WHAT WE DO */}
       <section className="section">
         <div className="container">
-          <Reveal>
+          <MotionReveal>
             <div style={{ maxWidth: 660, marginBottom: 48 }}>
               <span className="eyebrow">{homepage.capabilities_eyebrow}</span>
               <h2 className="h2 pro-titanium-text">{homepage.capabilities_heading}</h2>
             </div>
-          </Reveal>
+          </MotionReveal>
 
           <div className="grid-3">
             {(homepage.capabilities || []).map((cap, idx) => (
-              <Reveal key={idx} delay={idx * 55}>
+              <MotionReveal key={idx} delay={idx * 0.055}>
                 <SpotlightCard style={{ padding: 28, height: "100%" }}>
                   <span
                     className="mono"
@@ -283,7 +231,7 @@ export default function HomePage() {
                     {cap.description}
                   </p>
                 </SpotlightCard>
-              </Reveal>
+              </MotionReveal>
             ))}
           </div>
         </div>
@@ -292,7 +240,7 @@ export default function HomePage() {
       {/* AGENCY SERVICES */}
       <section className="section">
         <div className="container">
-          <Reveal>
+          <MotionReveal>
             <div
               style={{
                 display: "flex",
@@ -311,15 +259,15 @@ export default function HomePage() {
                 </p>
               </div>
               <Link href="/services" className="btn btn-secondary">
-                Explore all services
+                Explore Studio Services
                 <ArrowRight size={15} className="arrow-right" />
               </Link>
             </div>
-          </Reveal>
+          </MotionReveal>
 
           <div className="grid-3">
             {services.slice(0, 6).map((svc, idx) => (
-              <Reveal key={svc.id} delay={idx * 55}>
+              <MotionReveal key={svc.id} delay={idx * 0.055}>
                 <SpotlightCard
                   style={{
                     padding: 28,
@@ -403,7 +351,7 @@ export default function HomePage() {
                     </Link>
                   </div>
                 </SpotlightCard>
-              </Reveal>
+              </MotionReveal>
             ))}
           </div>
         </div>
@@ -412,7 +360,7 @@ export default function HomePage() {
       {/* ENGINEERING PHILOSOPHY */}
       <section className="section">
         <div className="container">
-          <Reveal>
+          <MotionReveal>
             <div style={{ maxWidth: 680, marginBottom: 48 }}>
               <span className="eyebrow">{homepage.philosophy_eyebrow}</span>
               <h2 className="h2 pro-titanium-text">{homepage.philosophy_heading}</h2>
@@ -420,11 +368,11 @@ export default function HomePage() {
                 {homepage.philosophy_body}
               </p>
             </div>
-          </Reveal>
+          </MotionReveal>
 
           <div className="grid-4">
             {(homepage.philosophy_pillars || []).map((pillar, idx) => (
-              <Reveal key={idx} delay={idx * 65}>
+              <MotionReveal key={idx} delay={idx * 0.065}>
                 <div
                   style={{
                     borderTop: "1px solid rgba(255,255,255,0.16)",
@@ -438,7 +386,7 @@ export default function HomePage() {
                     {pillar.description}
                   </p>
                 </div>
-              </Reveal>
+              </MotionReveal>
             ))}
           </div>
         </div>
@@ -447,10 +395,10 @@ export default function HomePage() {
       {/* FINAL CTA */}
       <section className="section">
         <div className="container">
-          <Reveal>
+          <MotionReveal>
             <SpotlightCard
               style={{
-                padding: "72px 40px",
+                padding: "76px 40px",
                 textAlign: "center",
                 display: "flex",
                 flexDirection: "column",
@@ -467,7 +415,15 @@ export default function HomePage() {
               <p className="lead" style={{ maxWidth: 560 }}>
                 {homepage.final_cta_description}
               </p>
-              <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center", marginTop: 8 }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                  marginTop: 8,
+                }}
+              >
                 <Link href={homepage.final_cta_primary_url || "/projects"} className="btn btn-primary">
                   {homepage.final_cta_primary_label || "Browse All Projects"}
                   <ArrowRight size={15} className="arrow-right" />
@@ -477,7 +433,7 @@ export default function HomePage() {
                 </Link>
               </div>
             </SpotlightCard>
-          </Reveal>
+          </MotionReveal>
         </div>
       </section>
     </PublicShell>

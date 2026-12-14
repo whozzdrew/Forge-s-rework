@@ -26,15 +26,16 @@ export function SiteFooter({
         <div className="footer-grid">
           <div>
             <Link href="/" className="brand-link" style={{ marginBottom: 14 }}>
-              {branding.main_logo_url ? (
+              {branding.main_logo_url && (
                 <img
                   src={branding.main_logo_url}
                   alt={branding.company_name}
-                  className="brand-logo-img"
+                  style={{ height: 28, width: 28, objectFit: "contain" }}
                 />
-              ) : (
-                <span>{branding.company_name}</span>
               )}
+              <span style={{ fontWeight: 600, fontSize: 16, letterSpacing: "-0.03em" }}>
+                {branding.company_name}
+              </span>
             </Link>
             <p
               style={{

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 
 const DEFAULT_PROJECT_TYPES = [
   "Website Development",
@@ -15,12 +16,11 @@ const DEFAULT_PROJECT_TYPES = [
 ];
 
 const BUDGET_OPTIONS = [
-  "",
-  "Under $5,000",
-  "$5,000 – $15,000",
-  "$15,000 – $40,000",
-  "$40,000+",
-  "Not sure yet",
+  { value: "", label: "Flexible / TBD" },
+  { value: "Under $5,000", label: "< $5K" },
+  { value: "$5,000 – $15,000", label: "$5K – $15K" },
+  { value: "$15,000 – $40,000", label: "$15K – $40K" },
+  { value: "$40,000+", label: "$40K+" },
 ];
 
 export function ContactForm({
@@ -34,7 +34,7 @@ export function ContactForm({
 }) {
   const projectTypes =
     serviceNames.length > 0
-      ? [...serviceNames, "Product Inquiry / Early Access", "Other"]
+      ? [...serviceNames, "Product Inquiry / Early Access"]
       : DEFAULT_PROJECT_TYPES;
 
   const [name, setName] = useState("");
@@ -45,7 +45,7 @@ export function ContactForm({
   );
   const [budget, setBudget] = useState("");
   const [description, setDescription] = useState(defaultNote);
-  const [website, setWebsite] = useState(""); // honeypot
+  const [website, setWebsite] = useState("");
   const [startedAt, setStartedAt] = useState<number>(0);
 
   const [submitting, setSubmitting] = useState(false);
@@ -55,6 +55,12 @@ export function ContactForm({
   useEffect(() => {
     setStartedAt(Date.now());
   }, []);
+
+  useEffect(() => {
+    if (defaultType && projectTypes.includes(defaultType)) {
+      setProjectType(defaultType);
+    }
+  }, [defaultType]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -96,18 +102,33 @@ export function ContactForm({
 
   if (submitted) {
     return (
-      <div className="surface-card page-enter" style={{ padding: 36 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--accent-secondary)", marginBottom: 12 }}>
-          <CheckCircle2 size={20} />
-          <span className="mono" style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-            Inquiry Received
-          </span>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        className="contact-studio-card"
+        style={{ padding: 44, textAlign: "center" }}
+      >
+        <div
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 9999,
+            background: "rgba(48, 209, 88, 0.14)",
+            border: "1px solid rgba(48, 209, 88, 0.35)",
+            color: "#30d158",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 18,
+          }}
+        >
+          <CheckCircle2 size={24} />
         </div>
-        <h3 className="h3" style={{ marginBottom: 10 }}>
-          Thank you for reaching out to Forge.
+        <h3 className="h2 pro-titanium-text" style={{ fontSize: "1.75rem", marginBottom: 10 }}>
+          Brief Received.
         </h3>
-        <p style={{ color: "var(--text-secondary)", margin: "0 0 22px" }}>
-          Your project brief has been logged with our engineering team. We typically respond within one business day with clarifying questions or next steps.
+        <p style={{ color: "var(--text-secondary)", margin: "0 auto 26px", maxWidth: 420 }}>
+          Your inquiry has been routed directly to the Forge engineering team. Expect a direct technical response within one business day.
         </p>
         <button
           type="button"
@@ -117,15 +138,15 @@ export function ContactForm({
             setStartedAt(Date.now());
           }}
         >
-          Send another inquiry
+          Submit another brief
         </button>
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="surface-card" noValidate>
-      {/* Honeypot field hidden from human users */}
+    <form onSubmit={handleSubmit} className="contact-studio-card" noValidate>
+      {/* Honeypot */}
       <div style={{ position: "absolute", left: "-9999px", opacity: 0 }} aria-hidden="true">
         <label htmlFor="contact-website">Website</label>
         <input
@@ -138,100 +159,107 @@ export function ContactForm({
         />
       </div>
 
-      <div className="grid-2" style={{ gap: 16 }}>
+      {/* Step 1: Project Type Chips */}
+      <div style={{ marginBottom: 24 }}>
+        <div className="field-label" style={{ marginBottom: 10 }}>
+          01 · What are we building? *
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {projectTypes.map((t) => {
+            const active = projectType === t;
+            return (
+              <motion.button
+                key={t}
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setProjectType(t)}
+                className={`studio-chip ${active ? "active" : ""}`}
+              >
+                {t}
+              </motion.button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Step 2: Budget Chips */}
+      <div style={{ marginBottom: 26 }}>
+        <div className="field-label" style={{ marginBottom: 10 }}>
+          02 · Estimated Budget <span style={{ color: "var(--text-muted)" }}>(optional)</span>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {BUDGET_OPTIONS.map((b) => {
+            const active = budget === b.value;
+            return (
+              <motion.button
+                key={b.label}
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setBudget(b.value)}
+                className={`studio-chip mono ${active ? "active" : ""}`}
+                style={{ fontSize: 12.5 }}
+              >
+                {b.label}
+              </motion.button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Step 3: Contact Details */}
+      <div className="field-label" style={{ marginBottom: 10 }}>
+        03 · Your Details
+      </div>
+      <div className="grid-2" style={{ gap: 14 }}>
         <div className="field-group">
-          <label htmlFor="contact-name" className="field-label">
-            Name *
-          </label>
           <input
             id="contact-name"
-            className="input"
+            className="input studio-input"
             type="text"
             required
-            placeholder="Alex Rivera"
+            placeholder="Your Name *"
+            aria-label="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </div>
 
         <div className="field-group">
-          <label htmlFor="contact-email" className="field-label">
-            Work Email *
-          </label>
           <input
             id="contact-email"
-            className="input"
+            className="input studio-input"
             type="email"
             required
-            placeholder="alex@company.com"
+            placeholder="Work Email *"
+            aria-label="Work Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
       </div>
 
-      <div className="grid-2" style={{ gap: 16, marginTop: 16 }}>
-        <div className="field-group">
-          <label htmlFor="contact-company" className="field-label">
-            Company <span style={{ color: "var(--text-muted)" }}>(optional)</span>
-          </label>
-          <input
-            id="contact-company"
-            className="input"
-            type="text"
-            placeholder="Acme Systems"
-            value={company}
-            onChange={(e) => setCompany(e.target.value)}
-          />
-        </div>
-
-        <div className="field-group">
-          <label htmlFor="contact-type" className="field-label">
-            Type of Project *
-          </label>
-          <select
-            id="contact-type"
-            className="select"
-            value={projectType}
-            onChange={(e) => setProjectType(e.target.value)}
-          >
-            {projectTypes.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="field-group" style={{ marginTop: 14 }}>
+        <input
+          id="contact-company"
+          className="input studio-input"
+          type="text"
+          placeholder="Company or Organization (optional)"
+          aria-label="Company"
+          value={company}
+          onChange={(e) => setCompany(e.target.value)}
+        />
       </div>
 
-      <div className="field-group" style={{ marginTop: 16 }}>
-        <label htmlFor="contact-budget" className="field-label">
-          Estimated Budget <span style={{ color: "var(--text-muted)" }}>(optional)</span>
-        </label>
-        <select
-          id="contact-budget"
-          className="select"
-          value={budget}
-          onChange={(e) => setBudget(e.target.value)}
-        >
-          {BUDGET_OPTIONS.map((b) => (
-            <option key={b || "unspecified"} value={b}>
-              {b || "Prefer not to specify"}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="field-group" style={{ marginTop: 16 }}>
-        <label htmlFor="contact-description" className="field-label">
-          Project Description *
-        </label>
+      <div className="field-group" style={{ marginTop: 14 }}>
         <textarea
           id="contact-description"
-          className="textarea"
+          className="textarea studio-input"
           required
           rows={5}
-          placeholder="Describe what you are building, technical constraints, target timeline, and goals."
+          placeholder="Describe your product goals, technical stack, constraints, and target timeline... *"
+          aria-label="Project Description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
@@ -243,12 +271,24 @@ export function ContactForm({
         </div>
       )}
 
-      <div style={{ marginTop: 22, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
-          Protected by server-side validation and spam filtering.
+      <div
+        style={{
+          marginTop: 22,
+          paddingTop: 18,
+          borderTop: "1px solid rgba(255,255,255,0.08)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        <span style={{ fontSize: 12.5, color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <Sparkles size={13} />
+          Reviewed directly by a Forge engineer.
         </span>
         <button type="submit" className="btn btn-primary" disabled={submitting}>
-          {submitting ? "Sending inquiry..." : "Submit Inquiry"}
+          {submitting ? "Sending brief..." : "Send Project Brief"}
           <ArrowRight size={15} className="arrow-right" />
         </button>
       </div>
