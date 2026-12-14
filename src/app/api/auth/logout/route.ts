@@ -1,14 +1,11 @@
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { clearSessionCookie, deleteSession, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
+import { clearSessionCookie } from "@/lib/auth";
 
-export async function POST() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (token) {
-    deleteSession(token);
-  }
+export async function POST(req: NextRequest) {
   const res = NextResponse.json({ ok: true });
-  clearSessionCookie(res);
+  const isHttps =
+    req.headers.get("x-forwarded-proto") === "https" ||
+    req.nextUrl.protocol === "https:";
+  clearSessionCookie(res, isHttps);
   return res;
 }

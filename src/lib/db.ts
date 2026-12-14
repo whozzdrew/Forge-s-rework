@@ -22,10 +22,39 @@ import {
 } from "./types";
 
 const ROOT_DIR = process.cwd();
-export const DATA_DIR = path.join(ROOT_DIR, "data");
-export const STORAGE_MEDIA_DIR = path.join(ROOT_DIR, "storage", "media");
-export const STORAGE_DOWNLOADS_DIR = path.join(ROOT_DIR, "storage", "downloads");
-const DB_PATH = path.join(DATA_DIR, "forge.db");
+const IS_VERCEL = process.env.VERCEL === "1";
+
+export const BUNDLED_MEDIA_DIR = path.join(ROOT_DIR, "storage", "media");
+export const BUNDLED_DOWNLOADS_DIR = path.join(ROOT_DIR, "storage", "downloads");
+
+export const DATA_DIR = IS_VERCEL
+  ? "/tmp/forge-data"
+  : path.join(ROOT_DIR, "data");
+export const STORAGE_MEDIA_DIR = IS_VERCEL
+  ? "/tmp/forge-storage/media"
+  : BUNDLED_MEDIA_DIR;
+export const STORAGE_DOWNLOADS_DIR = IS_VERCEL
+  ? "/tmp/forge-storage/downloads"
+  : BUNDLED_DOWNLOADS_DIR;
+const DB_PATH = process.env.DATABASE_PATH || path.join(DATA_DIR, "forge.db");
+
+export function resolveMediaFile(filename: string): string | null {
+  const safe = path.basename(filename);
+  const writable = path.join(STORAGE_MEDIA_DIR, safe);
+  if (fs.existsSync(writable)) return writable;
+  const bundled = path.join(BUNDLED_MEDIA_DIR, safe);
+  if (fs.existsSync(bundled)) return bundled;
+  return null;
+}
+
+export function resolveDownloadFile(filename: string): string | null {
+  const safe = path.basename(filename);
+  const writable = path.join(STORAGE_DOWNLOADS_DIR, safe);
+  if (fs.existsSync(writable)) return writable;
+  const bundled = path.join(BUNDLED_DOWNLOADS_DIR, safe);
+  if (fs.existsSync(bundled)) return bundled;
+  return null;
+}
 
 let dbInstance: Database.Database | null = null;
 
@@ -277,13 +306,14 @@ function seedIfEmpty(db: Database.Database) {
       "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     );
     for (const m of seedMedia) {
-      const size = fileSizeOrZero(path.join(STORAGE_MEDIA_DIR, m.filename));
+      const resolved = resolveMediaFile(m.filename);
+      const size = resolved ? fileSizeOrZero(resolved) : 0;
       insertMedia.run(m.id, m.filename, m.original_name, m.mime_type, size, m.category, m.alt_text, now);
     }
   } else {
     // Auto-upgrade legacy SVG placeholders to the official Forge logo when present
-    const officialPath = path.join(STORAGE_MEDIA_DIR, "forge-official-logo.png");
-    if (fs.existsSync(officialPath)) {
+    const officialPath = resolveMediaFile("forge-official-logo.png");
+    if (officialPath) {
       const officialSize = fileSizeOrZero(officialPath);
       db.prepare(
         "UPDATE media SET filename = ?, original_name = ?, mime_type = ?, size_bytes = ? WHERE id IN ('forge-logo', 'forge-mark') AND filename IN ('forge-logo.svg', 'forge-mark.svg')"
@@ -310,8 +340,8 @@ function seedIfEmpty(db: Database.Database) {
   }
 
   // Ensure forge-official-logo exists even on fresh seed
-  const officialPathCheck = path.join(STORAGE_MEDIA_DIR, "forge-official-logo.png");
-  if (fs.existsSync(officialPathCheck)) {
+  const officialPathCheck = resolveMediaFile("forge-official-logo.png");
+  if (officialPathCheck) {
     const existsOfficial = db
       .prepare("SELECT id FROM media WHERE id = 'forge-official-logo'")
       .get();

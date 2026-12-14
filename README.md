@@ -1,43 +1,26 @@
 # Forge — Official Website & Dynamic CMS Platform
 
-Production web platform for **Forge**, a software development company, AI infrastructure provider, and engineering studio.
+Production web platform for **Forge**, a software development company, developer tools maker, and engineering studio.
 
-## Architecture
+## Deploying to Vercel
 
-- **Framework**: Next.js App Router (TypeScript, SSR for SEO & AI crawlability)
-- **Styling**: Custom Vanilla CSS design system (`src/app/globals.css`) with dynamic CSS custom properties driven by Admin Branding settings
-- **Database**: SQLite (`better-sqlite3`, WAL mode) stored in `data/forge.db`
-- **File Storage**: Private server-side storage in `storage/media/` and `storage/downloads/` served via validated API routes (`/api/media/[id]`, `/api/downloads/[id]`)
-- **Authentication**: `crypto.scrypt` salted password hashing + HTTP-only `SameSite=Lax` database-backed session cookies + rate limiting
+1. Import `whozzdrew/Forge-s-rework` in [Vercel](https://vercel.com/new).
+2. Add these **Environment Variables** in **Project Settings → Environment Variables** (required to unlock `/admin`):
+   - `NEXT_PUBLIC_SITE_URL` — your live URL (e.g. `https://forge.dev`)
+   - `ADMIN_EMAIL` — your private administrator email
+   - `ADMIN_PASSWORD` — strong password (minimum 10 characters; no default password works on Vercel)
+   - `ADMIN_ACCESS_KEY` — extra secret access key required as a 3rd factor on `/admin/login`
+   - `SESSION_SECRET` — random 32+ character string used to sign HMAC-SHA256 session cookies
+3. Click **Deploy**.
 
-## Public Routes
+### Security Model
+- **Zero Default Credentials on Vercel**: If `ADMIN_EMAIL` or `ADMIN_PASSWORD` is unset on Vercel, `/api/auth/login` refuses every login attempt (`503`).
+- **3-Factor Secret Verification**: Constant-time (`crypto.timingSafeEqual`) check of Email + Password + `ADMIN_ACCESS_KEY`.
+- **Stateless HMAC-SHA256 Sessions**: Signed `HttpOnly`, `SameSite=Strict`, `Secure` cookies that work reliably across all Vercel Serverless instances.
+- **Brute-Force Protection**: 5 attempts per 15 minutes per IP + 450ms constant failure delay.
+- **Next.js `proxy.ts` Edge/Server Guard**: Blocks unauthenticated `/admin/*` and `/api/admin/*` requests before route handlers execute and sets `X-Robots-Tag: noindex, nofollow, noarchive`.
 
-- `/` — Dynamic Forge homepage with interactive Ecosystem Showcase, Featured Projects, Capabilities, Services, Philosophy, and `Organization` JSON-LD
-- `/projects` — Dynamic product catalog with search, category tabs, and status filters
-- `/projects/[slug]` — Individual SSR product pages with interactive gallery/lightbox, features, technical specs, status-gated downloads, `SoftwareApplication` & `BreadcrumbList` JSON-LD
-- `/services` — Agency services directory & validated contact form
-- `/contact` — Dedicated project inquiry page
-- `/privacy`, `/terms` — Legal pages
-- `/llms.txt` & `/llms-full.txt` — Dynamically generated Markdown summaries for AI crawlers
-- `/sitemap.xml` & `/robots.txt` — Dynamically generated from published database entries
-
-## Admin CMS (`/admin`)
-
-Default seeded credentials (override via `.env` before first boot, or change inside `/admin/branding`):
-
-- **URL**: `/admin/login`
-- **Email**: `admin@forgeapi.org`
-- **Password**: `ForgeAdmin2026!`
-
-Admin modules:
-- `/admin` — Live database KPIs & audit activity log
-- `/admin/projects` — Full Project CRUD, instant status switcher, featured/publish toggles, 5-tab editor with Downloads Manager & per-project SEO
-- `/admin/services` — Full CRUD for agency services
-- `/admin/media` — Managed image library (upload, preview, replace, delete)
-- `/admin/content` — Edit homepage sections, navigation links, and footer
-- `/admin/branding` — Replace main logo, alt logo, favicon, brand colors, socials, and admin password
-- `/admin/contacts` — Client inquiry inbox with status workflow (`pending`, `contacted`, `completed`)
-- `/admin/seo` — Global metadata, indexing switch, and live links to `/llms.txt` & `/sitemap.xml`
+> **Note on Persistence on Vercel**: Vercel Serverless Functions have a read-only bundle filesystem and writable `/tmp` storage. Forge automatically reads bundled logos/covers from `storage/` and writes SQLite/uploads to `/tmp/` so it deploys with zero `EROFS` errors. Note that `/tmp` resets on cold starts; for permanent cross-redeploy CMS persistence on a single host, deploy the included `Dockerfile` on Railway/Fly.io/Render with persistent volumes (`/app/data`, `/app/storage`).
 
 ## Local Development
 
@@ -47,17 +30,4 @@ npm rebuild better-sqlite3
 npm run dev
 ```
 
-## Production Deployment
-
-Copy `.env.example` to `.env`, set a strong `ADMIN_PASSWORD` and `NEXT_PUBLIC_SITE_URL`, and deploy with Node or Docker:
-
-```bash
-docker build -t forge-web .
-docker run -p 3000:3000 \
-  -e NEXT_PUBLIC_SITE_URL=https://forgeapi.org \
-  -e ADMIN_EMAIL=admin@forgeapi.org \
-  -e ADMIN_PASSWORD=your-strong-password \
-  -v forge_data:/app/data \
-  -v forge_storage:/app/storage \
-  forge-web
-```
+In local dev (when `VERCEL` is not set), default credentials fall back to `admin@forgeapi.org` / `ForgeAdmin2026!` unless overridden in `.env.local`.

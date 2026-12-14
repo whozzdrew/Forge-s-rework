@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, STORAGE_MEDIA_DIR } from "@/lib/db";
+import { getDb, resolveMediaFile } from "@/lib/db";
 
 export async function GET(
   _req: NextRequest,
@@ -21,12 +21,12 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const safeName = path.basename(row.filename);
-  const filePath = path.join(STORAGE_MEDIA_DIR, safeName);
-  if (!fs.existsSync(filePath)) {
+  const filePath = resolveMediaFile(row.filename);
+  if (!filePath) {
     return new NextResponse("Not found", { status: 404 });
   }
 
+  const safeName = path.basename(row.filename);
   const buffer = fs.readFileSync(filePath);
   const etag = `"${safeName}-${buffer.length}"`;
   return new NextResponse(buffer, {

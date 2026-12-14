@@ -1,20 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, verifyPassword } from "@/lib/db";
-import { checkRateLimit, createSession, setSessionCookie } from "@/lib/auth";
+import {
+  checkRateLimit,
+  createSessionToken,
+  getExpectedAdminCredentials,
+  isAdminConfigured,
+  setSessionCookie,
+  timingSafeStringEqual,
+} from "@/lib/auth";
 import { hashIp } from "@/lib/validation";
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1),
+  accessKey: z.string().optional().default(""),
 });
 
+async function delay(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function POST(req: NextRequest) {
+  if (!isAdminConfigured()) {
+    await delay(450);
+    return NextResponse.json(
+      {
+        error:
+          "Admin access is locked. Configure ADMIN_EMAIL and ADMIN_PASSWORD (10+ chars) in your Vercel Environment Variables.",
+      },
+      { status: 503 }
+    );
+  }
+
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const limit = checkRateLimit(`login:${hashIp(ip)}`, 10, 15 * 60 * 1000);
+  const limit = checkRateLimit(`login:${hashIp(ip)}`, 5, 15 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
-      { error: `Too many login attempts. Try again in ${limit.retryAfterSec}s.` },
+      { error: `Too many failed attempts. Locked for ${Math.ceil(limit.retryAfterSec / 60)} minutes.` },
       { status: 429 }
     );
   }
@@ -28,24 +51,63 @@ export async function POST(req: NextRequest) {
 
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Enter a valid email and password." }, { status: 400 });
+    await delay(450);
+    return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
   }
 
-  const db = getDb();
-  const user = db
-    .prepare("SELECT id, email, name, role, password_hash FROM users WHERE email = ?")
-    .get(parsed.data.email.toLowerCase()) as
-    | { id: string; email: string; name: string; role: string; password_hash: string }
-    | undefined;
+  const expected = getExpectedAdminCredentials();
+  const submittedEmail = parsed.data.email.toLowerCase();
+  const submittedPassword = parsed.data.password;
+  const submittedKey = (parsed.data.accessKey || "").trim();
 
-  if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
-    return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+  // 1. Verify optional 3rd-factor Admin Access Key if configured in environment
+  const keyOk = expected.accessKey
+    ? timingSafeStringEqual(submittedKey, expected.accessKey)
+    : true;
+
+  // 2. Verify email & password against environment credentials OR local DB user
+  const envEmailOk = Boolean(expected.email) && timingSafeStringEqual(submittedEmail, expected.email);
+  const envPasswordOk =
+    Boolean(expected.password) && timingSafeStringEqual(submittedPassword, expected.password);
+
+  let authenticatedUser: { id: string; email: string; name: string; role: string } | null = null;
+
+  if (keyOk && envEmailOk && envPasswordOk) {
+    authenticatedUser = {
+      id: "admin-env",
+      email: expected.email,
+      name: "Forge Admin",
+      role: "admin",
+    };
+  } else if (keyOk && process.env.VERCEL !== "1") {
+    // Allow locally changed DB password in self-hosted/local mode
+    try {
+      const db = getDb();
+      const user = db
+        .prepare("SELECT id, email, name, role, password_hash FROM users WHERE email = ?")
+        .get(submittedEmail) as
+        | { id: string; email: string; name: string; role: string; password_hash: string }
+        | undefined;
+      if (user && verifyPassword(submittedPassword, user.password_hash)) {
+        authenticatedUser = {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        };
+      }
+    } catch {
+      authenticatedUser = null;
+    }
   }
 
-  const { token, expiresAt } = createSession(user.id);
-  const res = NextResponse.json({
-    user: { id: user.id, email: user.email, name: user.name, role: user.role },
-  });
+  if (!authenticatedUser) {
+    await delay(450);
+    return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
+  }
+
+  const { token, expiresAt } = createSessionToken(authenticatedUser);
+  const res = NextResponse.json({ user: authenticatedUser });
   const isHttps =
     req.headers.get("x-forwarded-proto") === "https" ||
     req.nextUrl.protocol === "https:";

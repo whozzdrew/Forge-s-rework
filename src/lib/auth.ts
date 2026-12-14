@@ -1,16 +1,25 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getDb } from "./db";
 
 export const SESSION_COOKIE_NAME = "forge_admin_session";
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 export interface AdminUser {
   id: string;
   email: string;
   name: string;
   role: string;
+}
+
+interface SignedSessionPayload {
+  sub: string;
+  email: string;
+  name: string;
+  role: string;
+  iat: number;
+  exp: number;
+  v: number;
 }
 
 // In-memory rate limiter for login and public contact endpoints
@@ -37,54 +46,123 @@ export function checkRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
-export function createSession(userId: string): { token: string; expiresAt: Date } {
-  const db = getDb();
-  // Prune expired sessions occasionally
-  db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(new Date().toISOString());
-
-  const token = crypto.randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  db.prepare(
-    "INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"
-  ).run(token, userId, expiresAt.toISOString(), new Date().toISOString());
-
-  return { token, expiresAt };
+export function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  // Hash both to fixed 32-byte digests so length differences never leak via timing
+  const hashA = crypto.createHash("sha256").update(bufA).digest();
+  const hashB = crypto.createHash("sha256").update(bufB).digest();
+  return crypto.timingSafeEqual(hashA, hashB) && bufA.length === bufB.length;
 }
 
-export function deleteSession(token: string) {
-  const db = getDb();
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+export function isAdminConfigured(): boolean {
+  const isStrictEnv = process.env.VERCEL === "1";
+  if (isStrictEnv) {
+    return Boolean(
+      process.env.ADMIN_EMAIL?.trim() &&
+        process.env.ADMIN_PASSWORD?.trim() &&
+        process.env.ADMIN_PASSWORD.trim().length >= 10
+    );
+  }
+  return true;
+}
+
+export function getExpectedAdminCredentials(): {
+  email: string;
+  password: string;
+  accessKey: string;
+} {
+  const isStrictEnv = process.env.VERCEL === "1";
+  const email = (
+    process.env.ADMIN_EMAIL ||
+    (isStrictEnv ? "" : "admin@forgeapi.org")
+  )
+    .trim()
+    .toLowerCase();
+  const password = (
+    process.env.ADMIN_PASSWORD ||
+    (isStrictEnv ? "" : "ForgeAdmin2026!")
+  ).trim();
+  const accessKey = (process.env.ADMIN_ACCESS_KEY || "").trim();
+  return { email, password, accessKey };
+}
+
+function getSigningSecret(): string {
+  const explicit = process.env.SESSION_SECRET?.trim();
+  if (explicit && explicit.length >= 16) return explicit;
+  const creds = getExpectedAdminCredentials();
+  return crypto
+    .createHash("sha256")
+    .update(`forge-session-v2:${creds.email}:${creds.password}:${creds.accessKey}`)
+    .digest("hex");
+}
+
+function signPayload(encodedPayload: string): string {
+  return crypto
+    .createHmac("sha256", getSigningSecret())
+    .update(encodedPayload)
+    .digest("base64url");
+}
+
+export function createSessionToken(user: AdminUser): { token: string; expiresAt: Date } {
+  const now = Date.now();
+  const exp = now + SESSION_TTL_MS;
+  const payload: SignedSessionPayload = {
+    sub: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    iat: now,
+    exp,
+    v: 1,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = signPayload(encoded);
+  return {
+    token: `${encoded}.${sig}`,
+    expiresAt: new Date(exp),
+  };
+}
+
+export function verifySessionToken(token: string | undefined | null): AdminUser | null {
+  if (!token || typeof token !== "string") return null;
+  if (!isAdminConfigured()) return null;
+
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, providedSig] = parts;
+  if (!encoded || !providedSig) return null;
+
+  const expectedSig = signPayload(encoded);
+  if (!timingSafeStringEqual(providedSig, expectedSig)) return null;
+
+  try {
+    const raw = Buffer.from(encoded, "base64url").toString("utf8");
+    const payload = JSON.parse(raw) as SignedSessionPayload;
+    if (!payload || payload.v !== 1 || typeof payload.exp !== "number") return null;
+    if (Date.now() > payload.exp) return null;
+
+    // Ensure token email still matches configured admin email if env-enforced
+    const expected = getExpectedAdminCredentials();
+    if (expected.email && !timingSafeStringEqual(payload.email.toLowerCase(), expected.email)) {
+      return null;
+    }
+
+    return {
+      id: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      role: payload.role,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getAdminSession(): Promise<AdminUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token || token.length !== 64) return null;
-
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT u.id, u.email, u.name, u.role, s.expires_at
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.token = ?`
-    )
-    .get(token) as
-    | { id: string; email: string; name: string; role: string; expires_at: string }
-    | undefined;
-
-  if (!row) return null;
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    deleteSession(token);
-    return null;
-  }
-
-  return {
-    id: row.id,
-    email: row.email,
-    name: row.name,
-    role: row.role,
-  };
+  return verifySessionToken(token);
 }
 
 export async function requireAdminApi(): Promise<
@@ -110,8 +188,8 @@ export function setSessionCookie(
 ) {
   response.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: "lax",
-    secure: isHttps || process.env.COOKIE_SECURE === "true",
+    sameSite: "strict",
+    secure: isHttps || process.env.VERCEL === "1" || process.env.COOKIE_SECURE === "true",
     path: "/",
     expires: expiresAt,
   });
@@ -120,8 +198,8 @@ export function setSessionCookie(
 export function clearSessionCookie(response: NextResponse, isHttps = false) {
   response.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
-    sameSite: "lax",
-    secure: isHttps || process.env.COOKIE_SECURE === "true",
+    sameSite: "strict",
+    secure: isHttps || process.env.VERCEL === "1" || process.env.COOKIE_SECURE === "true",
     path: "/",
     expires: new Date(0),
   });

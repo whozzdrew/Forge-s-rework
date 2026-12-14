@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, getSiteBundle, STORAGE_DOWNLOADS_DIR } from "@/lib/db";
+import { getDb, getSiteBundle, resolveDownloadFile } from "@/lib/db";
 import { resolveStatusMeta, type ProjectStatus } from "@/lib/types";
 
 export async function GET(
@@ -62,8 +62,8 @@ export async function GET(
 
   if (row.source_type === "file" && row.storage_filename) {
     const safeName = path.basename(row.storage_filename);
-    const filePath = path.join(STORAGE_DOWNLOADS_DIR, safeName);
-    if (!fs.existsSync(filePath)) {
+    const filePath = resolveDownloadFile(safeName);
+    if (!filePath) {
       return NextResponse.json({ error: "File not found on server" }, { status: 404 });
     }
     const downloadName = (row.original_filename || safeName).replace(/["\r\n]/g, "");
