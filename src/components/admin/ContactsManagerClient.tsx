@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Mail, Trash2 } from "lucide-react";
 import type { ContactStatus, ContactSubmission } from "@/lib/types";
@@ -180,10 +181,13 @@ export function ContactsManagerClient({
                     </button>
                   ))}
                 </div>
-                <a href={`mailto:${selected.email}?subject=Re: ${encodeURIComponent(selected.project_type)}`} className="btn btn-secondary btn-sm">
+                <Link
+                  href={`/admin/mail?compose=1&to=${encodeURIComponent(selected.email)}&subject=${encodeURIComponent(`Re: ${selected.project_type || "Your Forge inquiry"}`)}&body=${encodeURIComponent(`Hi ${selected.name},\n\nThanks for reaching out to Forge regarding ${selected.project_type || "your project"}.\n\n`)}`}
+                  className="btn btn-primary btn-sm"
+                >
                   <Mail size={14} />
-                  Reply via Email
-                </a>
+                  Reply via Forge Mail
+                </Link>
               </div>
             </div>
           )}

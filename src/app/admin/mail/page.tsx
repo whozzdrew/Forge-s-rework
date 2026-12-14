@@ -17,20 +17,35 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminMailPage() {
+export default async function AdminMailPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ compose?: string; to?: string; subject?: string; body?: string }>;
+}) {
   const user = await getAdminSession();
   if (!user) redirect("/admin/login");
-  const [stats, counts, messages, bundle] = await Promise.all([
+  const [stats, counts, messages, bundle, sp] = await Promise.all([
     getDashboardStats(),
     getMailCounts(),
     getMailMessages({ folder: "inbox" }),
     getSiteBundle(),
+    searchParams,
   ]);
 
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL ||
     bundle.seo.canonical_base_url ||
     "https://forgeapi.org";
+
+  const initialCompose =
+    sp.compose === "1" || sp.to
+      ? {
+          open: true,
+          to: sp.to || "",
+          subject: sp.subject || "",
+          body: sp.body || "",
+        }
+      : undefined;
 
   return (
     <AdminShell
@@ -47,6 +62,7 @@ export default async function AdminMailPage() {
         initialFolder="inbox"
         initialCounts={counts}
         initialMessages={messages}
+        initialCompose={initialCompose}
       />
     </AdminShell>
   );

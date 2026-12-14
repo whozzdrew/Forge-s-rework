@@ -34,6 +34,12 @@ interface Props {
   initialFolder: ActiveFolder;
   initialCounts: MailCounts;
   initialMessages: MailMessage[];
+  initialCompose?: {
+    open: boolean;
+    to?: string;
+    subject?: string;
+    body?: string;
+  };
 }
 
 function formatDateShort(iso: string): string {
@@ -59,6 +65,7 @@ export function AdminMailClient({
   initialFolder,
   initialCounts,
   initialMessages,
+  initialCompose,
 }: Props) {
   const router = useRouter();
   const [folder, setFolder] = useState<ActiveFolder>(initialFolder);
@@ -66,16 +73,16 @@ export function AdminMailClient({
   const [messages, setMessages] = useState<MailMessage[]>(initialMessages);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showCompose, setShowCompose] = useState(false);
+  const [showCompose, setShowCompose] = useState(Boolean(initialCompose?.open));
   const [showSetup, setShowSetup] = useState(!sendConfigured || !webhookConfigured);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
   // Compose state
-  const [to, setTo] = useState("");
+  const [to, setTo] = useState(initialCompose?.to || "");
   const [cc, setCc] = useState("");
   const [showCc, setShowCc] = useState(false);
-  const [subject, setSubject] = useState("");
-  const [bodyText, setBodyText] = useState("");
+  const [subject, setSubject] = useState(initialCompose?.subject || "");
+  const [bodyText, setBodyText] = useState(initialCompose?.body || "");
   const [sending, setSending] = useState(false);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
