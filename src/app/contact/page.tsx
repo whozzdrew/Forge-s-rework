@@ -22,8 +22,8 @@ export default async function ContactPage({
   searchParams: Promise<{ type?: string; project?: string }>;
 }) {
   const sp = await searchParams;
-  const { footer, branding } = getSiteBundle();
-  const services = getServices(true);
+  const { footer, branding } = await getSiteBundle();
+  const services = await getServices(true);
   const defaultNote = sp.project ? `Interested in ${sp.project}: ` : "";
 
   return (

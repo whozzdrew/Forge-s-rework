@@ -5,8 +5,8 @@ import { PublicShell } from "@/components/PublicShell";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Terms of Service" };
 
-export default function TermsPage() {
-  const { branding, footer } = getSiteBundle();
+export default async function TermsPage() {
+  const { branding, footer } = await getSiteBundle();
   return (
     <PublicShell>
       <section className="section-tight" style={{ paddingTop: 64, paddingBottom: 96 }}>

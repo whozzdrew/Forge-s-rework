@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, resolveMediaFile } from "@/lib/db";
+import { ensureDb, queryOne, resolveMediaFile } from "@/lib/db";
 
 export async function GET(
   _req: NextRequest,
@@ -12,24 +12,31 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const db = getDb();
-  const row = db
-    .prepare("SELECT filename, mime_type FROM media WHERE id = ?")
-    .get(id) as { filename: string; mime_type: string } | undefined;
+  await ensureDb();
+  const row = await queryOne<{
+    filename: string;
+    mime_type: string;
+    data_base64: string | null;
+  }>("SELECT filename, mime_type, data_base64 FROM media WHERE id = ?", [id]);
 
   if (!row) {
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const filePath = resolveMediaFile(row.filename);
-  if (!filePath) {
-    return new NextResponse("Not found", { status: 404 });
+  let buffer: Buffer;
+  if (row.data_base64) {
+    buffer = Buffer.from(row.data_base64, "base64");
+  } else {
+    const filePath = resolveMediaFile(row.filename);
+    if (!filePath) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    buffer = fs.readFileSync(filePath);
   }
 
   const safeName = path.basename(row.filename);
-  const buffer = fs.readFileSync(filePath);
   const etag = `"${safeName}-${buffer.length}"`;
-  return new NextResponse(buffer, {
+  return new NextResponse(new Uint8Array(buffer), {
     status: 200,
     headers: {
       "Content-Type": row.mime_type || "application/octet-stream",

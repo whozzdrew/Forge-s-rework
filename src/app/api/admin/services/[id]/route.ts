@@ -1,6 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
-import { getDb, logActivity, mapServiceRow } from "@/lib/db";
+import { ensureDb, execute, logActivity, mapServiceRow, queryOne } from "@/lib/db";
 import { serviceInputSchema } from "@/lib/validation";
 
 export async function PATCH(
@@ -11,10 +12,11 @@ export async function PATCH(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const db = getDb();
-  const existingRow = db
-    .prepare("SELECT * FROM services WHERE id = ?")
-    .get(id) as Record<string, unknown> | undefined;
+  await ensureDb();
+  const existingRow = await queryOne<Record<string, unknown>>(
+    "SELECT * FROM services WHERE id = ?",
+    [id]
+  );
   if (!existingRow) {
     return NextResponse.json({ error: "Service not found" }, { status: 404 });
   }
@@ -45,29 +47,34 @@ export async function PATCH(
 
   const d = parsed.data;
   const now = new Date().toISOString();
-  db.prepare(`
-    UPDATE services SET
+  await execute(
+    `UPDATE services SET
       name = ?, slug = ?, description = ?, cover_url = ?, features_json = ?,
       starting_price = ?, cta_label = ?, cta_url = ?, visible = ?, display_order = ?,
       updated_at = ?
-    WHERE id = ?
-  `).run(
-    d.name,
-    d.slug,
-    d.description,
-    d.cover_url,
-    JSON.stringify(d.features),
-    d.starting_price,
-    d.cta_label,
-    d.cta_url,
-    d.visible ? 1 : 0,
-    d.display_order,
-    now,
-    id
+    WHERE id = ?`,
+    [
+      d.name,
+      d.slug,
+      d.description,
+      d.cover_url,
+      JSON.stringify(d.features),
+      d.starting_price,
+      d.cta_label,
+      d.cta_url,
+      d.visible ? 1 : 0,
+      d.display_order,
+      now,
+      id,
+    ]
   );
 
-  const updated = db.prepare("SELECT * FROM services WHERE id = ?").get(id) as Record<string, unknown>;
-  logActivity("updated", "service", d.name, auth.user.email);
+  const updated = (await queryOne("SELECT * FROM services WHERE id = ?", [id])) as Record<
+    string,
+    unknown
+  >;
+  await logActivity("updated", "service", d.name, auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ service: mapServiceRow(updated) });
 }
 
@@ -79,15 +86,14 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const db = getDb();
-  const row = db
-    .prepare("SELECT name FROM services WHERE id = ?")
-    .get(id) as { name: string } | undefined;
+  await ensureDb();
+  const row = await queryOne<{ name: string }>("SELECT name FROM services WHERE id = ?", [id]);
   if (!row) {
     return NextResponse.json({ error: "Service not found" }, { status: 404 });
   }
 
-  db.prepare("DELETE FROM services WHERE id = ?").run(id);
-  logActivity("deleted", "service", row.name, auth.user.email);
+  await execute("DELETE FROM services WHERE id = ?", [id]);
+  await logActivity("deleted", "service", row.name, auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }

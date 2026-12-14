@@ -5,9 +5,9 @@ import { PROJECT_STATUS_META } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { branding, footer, seo } = getSiteBundle();
-  const projects = getProjects({ publishedOnly: true });
-  const services = getServices(true);
+  const { branding, footer, seo } = await getSiteBundle();
+  const projects = await getProjects({ publishedOnly: true });
+  const services = await getServices(true);
   const baseUrl = (seo.canonical_base_url || "https://forgeapi.org").replace(/\/$/, "");
 
   const lines: string[] = [

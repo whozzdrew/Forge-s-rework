@@ -1,6 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
-import { getDb, logActivity } from "@/lib/db";
+import { ensureDb, execute, logActivity, queryOne } from "@/lib/db";
 
 const VALID_STATUSES = new Set(["pending", "contacted", "completed"]);
 
@@ -18,19 +19,23 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid status value" }, { status: 400 });
   }
 
-  const db = getDb();
-  const existing = db
-    .prepare("SELECT name FROM contact_submissions WHERE id = ?")
-    .get(id) as { name: string } | undefined;
+  await ensureDb();
+  const existing = await queryOne<{ name: string }>(
+    "SELECT name FROM contact_submissions WHERE id = ?",
+    [id]
+  );
   if (!existing) {
     return NextResponse.json({ error: "Submission not found" }, { status: 404 });
   }
 
-  db.prepare(
-    "UPDATE contact_submissions SET status = ?, updated_at = ? WHERE id = ?"
-  ).run(status, new Date().toISOString(), id);
+  await execute("UPDATE contact_submissions SET status = ?, updated_at = ? WHERE id = ?", [
+    status,
+    new Date().toISOString(),
+    id,
+  ]);
 
-  logActivity(`marked ${status}`, "contact", existing.name, auth.user.email);
+  await logActivity(`marked ${status}`, "contact", existing.name, auth.user.email);
+  revalidatePath("/admin", "layout");
   return NextResponse.json({ ok: true, status });
 }
 
@@ -42,15 +47,17 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const db = getDb();
-  const existing = db
-    .prepare("SELECT name FROM contact_submissions WHERE id = ?")
-    .get(id) as { name: string } | undefined;
+  await ensureDb();
+  const existing = await queryOne<{ name: string }>(
+    "SELECT name FROM contact_submissions WHERE id = ?",
+    [id]
+  );
   if (!existing) {
     return NextResponse.json({ error: "Submission not found" }, { status: 404 });
   }
 
-  db.prepare("DELETE FROM contact_submissions WHERE id = ?").run(id);
-  logActivity("deleted", "contact", existing.name, auth.user.email);
+  await execute("DELETE FROM contact_submissions WHERE id = ?", [id]);
+  await logActivity("deleted", "contact", existing.name, auth.user.email);
+  revalidatePath("/admin", "layout");
   return NextResponse.json({ ok: true });
 }

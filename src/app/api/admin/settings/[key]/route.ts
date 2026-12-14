@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
 import { getSetting, logActivity, saveSetting } from "@/lib/db";
@@ -24,7 +25,7 @@ export async function GET(
   if (!ALLOWED_KEYS.has(key)) {
     return NextResponse.json({ error: "Unknown settings key" }, { status: 404 });
   }
-  return NextResponse.json({ key, value: getSetting(key) });
+  return NextResponse.json({ key, value: await getSetting(key) });
 }
 
 export async function PUT(
@@ -45,14 +46,21 @@ export async function PUT(
 
   if (key === "branding") {
     if (body.primary_color && !isSafeHexColor(String(body.primary_color))) {
-      return NextResponse.json({ error: "Primary color must be a valid 6-digit hex color (e.g. #E56B2E)" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Primary color must be a valid 6-digit hex color (e.g. #F5F5F7)" },
+        { status: 400 }
+      );
     }
     if (body.secondary_color && !isSafeHexColor(String(body.secondary_color))) {
-      return NextResponse.json({ error: "Secondary color must be a valid 6-digit hex color" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Secondary color must be a valid 6-digit hex color" },
+        { status: 400 }
+      );
     }
   }
 
-  saveSetting(key, body);
-  logActivity("updated", "settings", key, auth.user.email);
+  await saveSetting(key, body);
+  await logActivity("updated", "settings", key, auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ ok: true, key, value: body });
 }

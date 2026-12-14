@@ -34,12 +34,12 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const project = getProjectBySlug(slug, true);
+  const project = await getProjectBySlug(slug, true);
   if (!project) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 
-  const { seo, statuses } = getSiteBundle();
+  const { seo, statuses } = await getSiteBundle();
   const statusMeta = resolveStatusMeta(project.status, statuses);
   const enabledDownloads = (project.downloads || []).filter((d) => d.enabled);
 

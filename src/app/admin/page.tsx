@@ -11,7 +11,7 @@ export default async function AdminOverviewPage() {
   const user = await getAdminSession();
   if (!user) redirect("/admin/login");
 
-  const stats = getDashboardStats();
+  const stats = await getDashboardStats();
 
   const cards = [
     { label: "Total Projects", value: stats.totalProjects, href: "/admin/projects" },

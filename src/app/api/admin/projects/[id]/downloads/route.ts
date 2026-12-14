@@ -1,13 +1,16 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
 import {
-  getDb,
+  ensureDb,
+  execute,
   getProjectById,
   logActivity,
   mapDownloadRow,
+  queryOne,
   STORAGE_DOWNLOADS_DIR,
 } from "@/lib/db";
 import {
@@ -24,13 +27,13 @@ export async function POST(
   if (auth.errorResponse) return auth.errorResponse;
   const { id: projectId } = await context.params;
 
-  const project = getProjectById(projectId);
+  const project = await getProjectById(projectId);
   if (!project) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
 
+  await ensureDb();
   const contentType = req.headers.get("content-type") || "";
-  const db = getDb();
   const now = new Date().toISOString();
   const dlId = crypto.randomUUID();
 
@@ -66,37 +69,43 @@ export async function POST(
     fs.mkdirSync(STORAGE_DOWNLOADS_DIR, { recursive: true });
     fs.writeFileSync(path.join(STORAGE_DOWNLOADS_DIR, storageFilename), bytes);
 
-    db.prepare(`
-      INSERT INTO project_downloads (
+    await execute(
+      `INSERT INTO project_downloads (
         id, project_id, label, version, platform, architecture, description,
         source_type, storage_filename, original_filename, file_size_bytes, external_url,
         enabled, download_count, release_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'file', ?, ?, ?, NULL, ?, 0, ?, ?, ?)
-    `).run(
-      dlId,
-      projectId,
-      label || originalName,
-      version,
-      platform,
-      architecture,
-      description,
-      storageFilename,
-      originalName,
-      bytes.length,
-      enabled ? 1 : 0,
-      releaseNotes,
-      now,
-      now
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'file', ?, ?, ?, NULL, ?, 0, ?, ?, ?)`,
+      [
+        dlId,
+        projectId,
+        label || originalName,
+        version,
+        platform,
+        architecture,
+        description,
+        storageFilename,
+        originalName,
+        bytes.length,
+        enabled ? 1 : 0,
+        releaseNotes,
+        now,
+        now,
+      ]
     );
 
-    const created = db
-      .prepare("SELECT * FROM project_downloads WHERE id = ?")
-      .get(dlId) as Record<string, unknown>;
-    logActivity("uploaded download", "download", `${project.name} (${label || originalName})`, auth.user.email);
+    const created = (await queryOne("SELECT * FROM project_downloads WHERE id = ?", [
+      dlId,
+    ])) as Record<string, unknown>;
+    await logActivity(
+      "uploaded download",
+      "download",
+      `${project.name} (${label || originalName})`,
+      auth.user.email
+    );
+    revalidatePath("/", "layout");
     return NextResponse.json({ download: mapDownloadRow(created) }, { status: 201 });
   }
 
-  // External download URL
   const body = await req.json().catch(() => null);
   const parsed = downloadExternalSchema.safeParse(body);
   if (!parsed.success) {
@@ -107,30 +116,32 @@ export async function POST(
   }
 
   const d = parsed.data;
-  db.prepare(`
-    INSERT INTO project_downloads (
+  await execute(
+    `INSERT INTO project_downloads (
       id, project_id, label, version, platform, architecture, description,
       source_type, storage_filename, original_filename, file_size_bytes, external_url,
       enabled, download_count, release_notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'external', NULL, NULL, NULL, ?, ?, 0, ?, ?, ?)
-  `).run(
-    dlId,
-    projectId,
-    d.label,
-    d.version,
-    d.platform,
-    d.architecture,
-    d.description,
-    d.external_url,
-    d.enabled ? 1 : 0,
-    d.release_notes,
-    now,
-    now
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'external', NULL, NULL, NULL, ?, ?, 0, ?, ?, ?)`,
+    [
+      dlId,
+      projectId,
+      d.label,
+      d.version,
+      d.platform,
+      d.architecture,
+      d.description,
+      d.external_url,
+      d.enabled ? 1 : 0,
+      d.release_notes,
+      now,
+      now,
+    ]
   );
 
-  const created = db
-    .prepare("SELECT * FROM project_downloads WHERE id = ?")
-    .get(dlId) as Record<string, unknown>;
-  logActivity("added download link", "download", `${project.name} (${d.label})`, auth.user.email);
+  const created = (await queryOne("SELECT * FROM project_downloads WHERE id = ?", [
+    dlId,
+  ])) as Record<string, unknown>;
+  await logActivity("added download link", "download", `${project.name} (${d.label})`, auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ download: mapDownloadRow(created) }, { status: 201 });
 }

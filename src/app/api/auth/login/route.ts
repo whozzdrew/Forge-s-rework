@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, verifyPassword } from "@/lib/db";
+import { ensureDb, queryOne, verifyPassword } from "@/lib/db";
 import {
   checkRateLimit,
   createSessionToken,
@@ -82,12 +82,16 @@ export async function POST(req: NextRequest) {
   } else if (keyOk && process.env.VERCEL !== "1") {
     // Allow locally changed DB password in self-hosted/local mode
     try {
-      const db = getDb();
-      const user = db
-        .prepare("SELECT id, email, name, role, password_hash FROM users WHERE email = ?")
-        .get(submittedEmail) as
-        | { id: string; email: string; name: string; role: string; password_hash: string }
-        | undefined;
+      await ensureDb();
+      const user = await queryOne<{
+        id: string;
+        email: string;
+        name: string;
+        role: string;
+        password_hash: string;
+      }>("SELECT id, email, name, role, password_hash FROM users WHERE email = ?", [
+        submittedEmail,
+      ]);
       if (user && verifyPassword(submittedPassword, user.password_hash)) {
         authenticatedUser = {
           id: user.id,

@@ -1,8 +1,17 @@
 import fs from "fs";
 import path from "path";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
-import { getDb, logActivity, mapMediaRow, STORAGE_MEDIA_DIR } from "@/lib/db";
+import {
+  ensureDb,
+  execute,
+  isPostgres,
+  logActivity,
+  mapMediaRow,
+  queryOne,
+  STORAGE_MEDIA_DIR,
+} from "@/lib/db";
 import { ALLOWED_IMAGE_MIMES, MAX_IMAGE_SIZE } from "@/lib/validation";
 
 export async function PUT(
@@ -13,10 +22,11 @@ export async function PUT(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const db = getDb();
-  const existing = db
-    .prepare("SELECT * FROM media WHERE id = ?")
-    .get(id) as Record<string, unknown> | undefined;
+  await ensureDb();
+  const existing = await queryOne<Record<string, unknown>>(
+    "SELECT id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at FROM media WHERE id = ?",
+    [id]
+  );
   if (!existing) {
     return NextResponse.json({ error: "Media asset not found" }, { status: 404 });
   }
@@ -47,44 +57,53 @@ export async function PUT(
         }
       }
 
-      const oldPath = path.join(STORAGE_MEDIA_DIR, path.basename(String(existing.filename)));
-      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-
       const newFilename = `${id}${ext}`;
-      fs.writeFileSync(path.join(STORAGE_MEDIA_DIR, newFilename), bytes);
+      const dataBase64 = isPostgres() || process.env.VERCEL === "1" ? bytes.toString("base64") : null;
+      if (!dataBase64) {
+        const oldPath = path.join(STORAGE_MEDIA_DIR, path.basename(String(existing.filename)));
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+        fs.mkdirSync(STORAGE_MEDIA_DIR, { recursive: true });
+        fs.writeFileSync(path.join(STORAGE_MEDIA_DIR, newFilename), bytes);
+      }
 
-      db.prepare(
-        `UPDATE media SET filename = ?, original_name = ?, mime_type = ?, size_bytes = ?, alt_text = ?, category = ? WHERE id = ?`
-      ).run(
-        newFilename,
-        path.basename(file.name || newFilename),
-        file.type,
-        bytes.length,
-        typeof altText === "string" ? altText.trim() : String(existing.alt_text),
-        typeof category === "string" ? category.trim() : String(existing.category),
-        id
+      await execute(
+        `UPDATE media SET filename = ?, original_name = ?, mime_type = ?, size_bytes = ?, alt_text = ?, category = ?, data_base64 = ? WHERE id = ?`,
+        [
+          newFilename,
+          path.basename(file.name || newFilename),
+          file.type,
+          bytes.length,
+          typeof altText === "string" ? altText.trim() : String(existing.alt_text),
+          typeof category === "string" ? category.trim() : String(existing.category),
+          dataBase64,
+          id,
+        ]
       );
     } else {
-      db.prepare("UPDATE media SET alt_text = ?, category = ? WHERE id = ?").run(
+      await execute("UPDATE media SET alt_text = ?, category = ? WHERE id = ?", [
         typeof altText === "string" ? altText.trim() : String(existing.alt_text),
         typeof category === "string" ? category.trim() : String(existing.category),
-        id
-      );
+        id,
+      ]);
     }
   } else {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
-    db.prepare("UPDATE media SET alt_text = ?, category = ? WHERE id = ?").run(
+    await execute("UPDATE media SET alt_text = ?, category = ? WHERE id = ?", [
       typeof body.alt_text === "string" ? body.alt_text.trim() : String(existing.alt_text),
       typeof body.category === "string" ? body.category.trim() : String(existing.category),
-      id
-    );
+      id,
+    ]);
   }
 
-  const updated = db.prepare("SELECT * FROM media WHERE id = ?").get(id) as Record<string, unknown>;
-  logActivity("updated", "media", String(updated.original_name), auth.user.email);
+  const updated = (await queryOne(
+    "SELECT id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at FROM media WHERE id = ?",
+    [id]
+  )) as Record<string, unknown>;
+  await logActivity("updated", "media", String(updated.original_name), auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ media: mapMediaRow(updated) });
 }
 
@@ -96,10 +115,11 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const db = getDb();
-  const existing = db
-    .prepare("SELECT * FROM media WHERE id = ?")
-    .get(id) as Record<string, unknown> | undefined;
+  await ensureDb();
+  const existing = await queryOne<Record<string, unknown>>(
+    "SELECT filename, original_name FROM media WHERE id = ?",
+    [id]
+  );
   if (!existing) {
     return NextResponse.json({ error: "Media asset not found" }, { status: 404 });
   }
@@ -113,7 +133,8 @@ export async function DELETE(
     }
   }
 
-  db.prepare("DELETE FROM media WHERE id = ?").run(id);
-  logActivity("deleted", "media", String(existing.original_name), auth.user.email);
+  await execute("DELETE FROM media WHERE id = ?", [id]);
+  await logActivity("deleted", "media", String(existing.original_name), auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }

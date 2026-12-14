@@ -1,8 +1,16 @@
 import fs from "fs";
 import path from "path";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
-import { getDb, getProjectById, logActivity, STORAGE_DOWNLOADS_DIR } from "@/lib/db";
+import {
+  ensureDb,
+  execute,
+  getProjectById,
+  logActivity,
+  queryOne,
+  STORAGE_DOWNLOADS_DIR,
+} from "@/lib/db";
 import { projectInputSchema } from "@/lib/validation";
 
 export async function GET(
@@ -12,7 +20,7 @@ export async function GET(
   const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
-  const project = getProjectById(id);
+  const project = await getProjectById(id);
   if (!project) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
@@ -27,7 +35,7 @@ export async function PATCH(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const existing = getProjectById(id);
+  const existing = await getProjectById(id);
   if (!existing) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
@@ -37,7 +45,6 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
   }
 
-  // Merge existing with partial updates, then validate full schema
   const merged = {
     name: existing.name,
     slug: existing.slug,
@@ -81,10 +88,11 @@ export async function PATCH(
     );
   }
 
-  const db = getDb();
-  const slugConflict = db
-    .prepare("SELECT id FROM projects WHERE slug = ? AND id != ?")
-    .get(parsed.data.slug, id);
+  await ensureDb();
+  const slugConflict = await queryOne("SELECT id FROM projects WHERE slug = ? AND id != ?", [
+    parsed.data.slug,
+    id,
+  ]);
   if (slugConflict) {
     return NextResponse.json(
       { error: "Another project already uses this slug." },
@@ -95,8 +103,8 @@ export async function PATCH(
   const d = parsed.data;
   const now = new Date().toISOString();
 
-  db.prepare(`
-    UPDATE projects SET
+  await execute(
+    `UPDATE projects SET
       slug = ?, name = ?, tagline = ?, short_description = ?,
       about_overview = ?, about_problem = ?, about_audience = ?, about_why = ?,
       category = ?, status = ?, published = ?, featured = ?, display_order = ?, release_version = ?,
@@ -104,45 +112,47 @@ export async function PATCH(
       tech_os_json = ?, tech_stack_json = ?, tech_requirements = ?, tech_compatibility = ?, changelog = ?,
       ctas_json = ?, seo_title = ?, seo_description = ?, seo_og_image = ?, seo_canonical = ?, seo_noindex = ?, seo_keywords = ?,
       updated_at = ?
-    WHERE id = ?
-  `).run(
-    d.slug,
-    d.name,
-    d.tagline,
-    d.short_description,
-    d.about_overview,
-    d.about_problem,
-    d.about_audience,
-    d.about_why,
-    d.category,
-    d.status,
-    d.published ? 1 : 0,
-    d.featured ? 1 : 0,
-    d.display_order,
-    d.release_version,
-    d.logo_url,
-    d.cover_url,
-    JSON.stringify(d.tags),
-    JSON.stringify(d.features),
-    JSON.stringify(d.screenshots),
-    JSON.stringify(d.tech_os),
-    JSON.stringify(d.tech_stack),
-    d.tech_requirements,
-    d.tech_compatibility,
-    d.changelog,
-    JSON.stringify(d.ctas),
-    d.seo_title,
-    d.seo_description,
-    d.seo_og_image,
-    d.seo_canonical,
-    d.seo_noindex ? 1 : 0,
-    d.seo_keywords,
-    now,
-    id
+    WHERE id = ?`,
+    [
+      d.slug,
+      d.name,
+      d.tagline,
+      d.short_description,
+      d.about_overview,
+      d.about_problem,
+      d.about_audience,
+      d.about_why,
+      d.category,
+      d.status,
+      d.published ? 1 : 0,
+      d.featured ? 1 : 0,
+      d.display_order,
+      d.release_version,
+      d.logo_url,
+      d.cover_url,
+      JSON.stringify(d.tags),
+      JSON.stringify(d.features),
+      JSON.stringify(d.screenshots),
+      JSON.stringify(d.tech_os),
+      JSON.stringify(d.tech_stack),
+      d.tech_requirements,
+      d.tech_compatibility,
+      d.changelog,
+      JSON.stringify(d.ctas),
+      d.seo_title,
+      d.seo_description,
+      d.seo_og_image,
+      d.seo_canonical,
+      d.seo_noindex ? 1 : 0,
+      d.seo_keywords,
+      now,
+      id,
+    ]
   );
 
-  logActivity("updated", "project", d.name, auth.user.email);
-  return NextResponse.json({ project: getProjectById(id) });
+  await logActivity("updated", "project", d.name, auth.user.email);
+  revalidatePath("/", "layout");
+  return NextResponse.json({ project: await getProjectById(id) });
 }
 
 export async function DELETE(
@@ -153,12 +163,11 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const existing = getProjectById(id);
+  const existing = await getProjectById(id);
   if (!existing) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
 
-  // Clean up any uploaded download files for this project
   for (const dl of existing.downloads || []) {
     if (dl.source_type === "file" && dl.storage_filename) {
       const p = path.join(STORAGE_DOWNLOADS_DIR, path.basename(dl.storage_filename));
@@ -166,15 +175,16 @@ export async function DELETE(
         try {
           fs.unlinkSync(p);
         } catch {
-          // ignore cleanup failure
+          // ignore
         }
       }
     }
   }
 
-  const db = getDb();
-  db.prepare("DELETE FROM projects WHERE id = ?").run(id);
-  logActivity("deleted", "project", existing.name, auth.user.email);
+  await ensureDb();
+  await execute("DELETE FROM projects WHERE id = ?", [id]);
+  await logActivity("deleted", "project", existing.name, auth.user.email);
+  revalidatePath("/", "layout");
 
   return NextResponse.json({ ok: true });
 }

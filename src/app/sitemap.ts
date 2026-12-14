@@ -3,10 +3,10 @@ import { getProjects, getSiteBundle } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const { seo } = getSiteBundle();
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const { seo } = await getSiteBundle();
   const baseUrl = (seo.canonical_base_url || "https://forgeapi.org").replace(/\/$/, "");
-  const projects = getProjects({ publishedOnly: true }).filter((p) => !p.seo_noindex);
+  const projects = (await getProjects({ publishedOnly: true })).filter((p) => !p.seo_noindex);
   const now = new Date();
 
   const staticEntries: MetadataRoute.Sitemap = [

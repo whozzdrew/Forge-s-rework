@@ -16,12 +16,12 @@ import { TechMarquee } from "@/components/TechMarquee";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const { branding, homepage, footer, seo } = getSiteBundle();
-  const featuredProjects = getProjects({ publishedOnly: true, featuredOnly: true });
-  const allPublished = getProjects({ publishedOnly: true });
+export default async function HomePage() {
+  const { branding, homepage, footer, seo } = await getSiteBundle();
+  const featuredProjects = await getProjects({ publishedOnly: true, featuredOnly: true });
+  const allPublished = await getProjects({ publishedOnly: true });
   const showcaseProjects = featuredProjects.length > 0 ? featuredProjects : allPublished;
-  const services = getServices(true);
+  const services = await getServices(true);
 
   const baseUrl = (seo.canonical_base_url || "https://forgeapi.org").replace(/\/$/, "");
   const orgJsonLd = {

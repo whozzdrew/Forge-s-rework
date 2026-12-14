@@ -1,7 +1,5 @@
-import Database from "better-sqlite3";
 import crypto from "crypto";
 import fs from "fs";
-import path from "path";
 import {
   DEFAULT_STATUSES,
   type ActivityEntry,
@@ -20,43 +18,30 @@ import {
   type ServiceItem,
   type SiteBundle,
 } from "./types";
+import {
+  execStatements,
+  execute,
+  isPostgres,
+  queryAll,
+  queryOne,
+  resolveDownloadFile,
+  resolveMediaFile,
+  STORAGE_DOWNLOADS_DIR,
+  STORAGE_MEDIA_DIR,
+} from "./sql";
 
-const ROOT_DIR = process.cwd();
-const IS_VERCEL = process.env.VERCEL === "1";
+export {
+  isPostgres,
+  resolveDownloadFile,
+  resolveMediaFile,
+  STORAGE_DOWNLOADS_DIR,
+  STORAGE_MEDIA_DIR,
+  queryAll,
+  queryOne,
+  execute,
+};
 
-export const BUNDLED_MEDIA_DIR = path.join(ROOT_DIR, "storage", "media");
-export const BUNDLED_DOWNLOADS_DIR = path.join(ROOT_DIR, "storage", "downloads");
-
-export const DATA_DIR = IS_VERCEL
-  ? "/tmp/forge-data"
-  : path.join(ROOT_DIR, "data");
-export const STORAGE_MEDIA_DIR = IS_VERCEL
-  ? "/tmp/forge-storage/media"
-  : BUNDLED_MEDIA_DIR;
-export const STORAGE_DOWNLOADS_DIR = IS_VERCEL
-  ? "/tmp/forge-storage/downloads"
-  : BUNDLED_DOWNLOADS_DIR;
-const DB_PATH = process.env.DATABASE_PATH || path.join(DATA_DIR, "forge.db");
-
-export function resolveMediaFile(filename: string): string | null {
-  const safe = path.basename(filename);
-  const writable = path.join(STORAGE_MEDIA_DIR, safe);
-  if (fs.existsSync(writable)) return writable;
-  const bundled = path.join(BUNDLED_MEDIA_DIR, safe);
-  if (fs.existsSync(bundled)) return bundled;
-  return null;
-}
-
-export function resolveDownloadFile(filename: string): string | null {
-  const safe = path.basename(filename);
-  const writable = path.join(STORAGE_DOWNLOADS_DIR, safe);
-  if (fs.existsSync(writable)) return writable;
-  const bundled = path.join(BUNDLED_DOWNLOADS_DIR, safe);
-  if (fs.existsSync(bundled)) return bundled;
-  return null;
-}
-
-let dbInstance: Database.Database | null = null;
+let initPromise: Promise<void> | null = null;
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -74,44 +59,43 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-export function getDb(): Database.Database {
-  if (dbInstance) return dbInstance;
-
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.mkdirSync(STORAGE_MEDIA_DIR, { recursive: true });
-  fs.mkdirSync(STORAGE_DOWNLOADS_DIR, { recursive: true });
-
-  const db = new Database(DB_PATH);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-
-  initSchema(db);
-  seedIfEmpty(db);
-
-  dbInstance = db;
-  return db;
+function fileSizeOrZero(filePath: string | null): number {
+  if (!filePath) return 0;
+  try {
+    return fs.statSync(filePath).size;
+  } catch {
+    return 0;
+  }
 }
 
-function initSchema(db: Database.Database) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
+export async function ensureDb(): Promise<void> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await initSchema();
+      await seedIfEmpty();
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  await initPromise;
+}
+
+async function initSchema() {
+  const autoInc = isPostgres()
+    ? "SERIAL PRIMARY KEY"
+    : "INTEGER PRIMARY KEY AUTOINCREMENT";
+
+  await execStatements([
+    `CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'admin',
       created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS sessions (
-      token TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS media (
+    )`,
+    `CREATE TABLE IF NOT EXISTS media (
       id TEXT PRIMARY KEY,
       filename TEXT NOT NULL,
       original_name TEXT NOT NULL,
@@ -119,10 +103,10 @@ function initSchema(db: Database.Database) {
       size_bytes INTEGER NOT NULL DEFAULT 0,
       category TEXT NOT NULL DEFAULT 'other',
       alt_text TEXT NOT NULL DEFAULT '',
+      data_base64 TEXT,
       created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS projects (
+    )`,
+    `CREATE TABLE IF NOT EXISTS projects (
       id TEXT PRIMARY KEY,
       slug TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
@@ -157,9 +141,8 @@ function initSchema(db: Database.Database) {
       seo_keywords TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS project_downloads (
+    )`,
+    `CREATE TABLE IF NOT EXISTS project_downloads (
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL,
       label TEXT NOT NULL,
@@ -178,9 +161,8 @@ function initSchema(db: Database.Database) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS services (
+    )`,
+    `CREATE TABLE IF NOT EXISTS services (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       slug TEXT UNIQUE NOT NULL,
@@ -194,9 +176,8 @@ function initSchema(db: Database.Database) {
       display_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS contact_submissions (
+    )`,
+    `CREATE TABLE IF NOT EXISTS contact_submissions (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       email TEXT NOT NULL,
@@ -208,73 +189,57 @@ function initSchema(db: Database.Database) {
       ip_hash TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS site_settings (
+    )`,
+    `CREATE TABLE IF NOT EXISTS site_settings (
       key TEXT PRIMARY KEY,
       value_json TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS activity_log (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+    )`,
+    `CREATE TABLE IF NOT EXISTS activity_log (
+      id ${autoInc},
       action TEXT NOT NULL,
       entity_type TEXT NOT NULL,
       entity_name TEXT NOT NULL,
       actor_email TEXT NOT NULL,
       created_at TEXT NOT NULL
-    );
-  `);
-}
+    )`,
+  ]);
 
-function fileSizeOrZero(filePath: string): number {
-  try {
-    return fs.statSync(filePath).size;
-  } catch {
-    return 0;
+  // Ensure data_base64 column exists on legacy local SQLite DBs
+  if (!isPostgres()) {
+    try {
+      await execute("ALTER TABLE media ADD COLUMN data_base64 TEXT");
+    } catch {
+      // column already exists
+    }
   }
 }
 
-function seedIfEmpty(db: Database.Database) {
+async function seedIfEmpty() {
   const now = new Date().toISOString();
 
   // 1. Seed Admin User
-  const userCount = (db.prepare("SELECT COUNT(*) as c FROM users").get() as { c: number }).c;
-  if (userCount === 0) {
+  const userRow = await queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM users");
+  if (Number(userRow?.c || 0) === 0) {
     const email = (process.env.ADMIN_EMAIL || "admin@forgeapi.org").toLowerCase();
     const password = process.env.ADMIN_PASSWORD || "ForgeAdmin2026!";
-    db.prepare(
-      "INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-    ).run(crypto.randomUUID(), email, "Forge Admin", hashPassword(password), "admin", now);
+    await execute(
+      "INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [crypto.randomUUID(), email, "Forge Admin", hashPassword(password), "admin", now]
+    );
   }
 
   // 2. Seed Managed Media Assets
-  const mediaCount = (db.prepare("SELECT COUNT(*) as c FROM media").get() as { c: number }).c;
-  if (mediaCount === 0) {
+  const mediaRow = await queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM media");
+  if (Number(mediaRow?.c || 0) === 0) {
     const seedMedia = [
       {
-        id: "forge-logo",
+        id: "forge-official-logo",
         filename: "forge-official-logo.png",
         original_name: "forge-official-logo.png",
         mime_type: "image/png",
         category: "company_logo",
         alt_text: "Forge official 3D logo",
-      },
-      {
-        id: "forge-mark",
-        filename: "forge-official-logo.png",
-        original_name: "forge-official-logo.png",
-        mime_type: "image/png",
-        category: "company_logo",
-        alt_text: "Forge official mark",
-      },
-      {
-        id: "forge-api-cover",
-        filename: "forge-api-cover.jpg",
-        original_name: "forge-api-cover.jpg",
-        mime_type: "image/jpeg",
-        category: "cover",
-        alt_text: "Forge API unified AI routing topology interface",
       },
       {
         id: "forge-ade-cover",
@@ -302,68 +267,38 @@ function seedIfEmpty(db: Database.Database) {
       },
     ];
 
-    const insertMedia = db.prepare(
-      "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-    );
     for (const m of seedMedia) {
-      const resolved = resolveMediaFile(m.filename);
-      const size = resolved ? fileSizeOrZero(resolved) : 0;
-      insertMedia.run(m.id, m.filename, m.original_name, m.mime_type, size, m.category, m.alt_text, now);
+      const size = fileSizeOrZero(resolveMediaFile(m.filename));
+      await execute(
+        "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [m.id, m.filename, m.original_name, m.mime_type, size, m.category, m.alt_text, now]
+      );
     }
   } else {
-    // Auto-upgrade legacy SVG placeholders to the official Forge logo when present
-    const officialPath = resolveMediaFile("forge-official-logo.png");
-    if (officialPath) {
-      const officialSize = fileSizeOrZero(officialPath);
-      db.prepare(
-        "UPDATE media SET filename = ?, original_name = ?, mime_type = ?, size_bytes = ? WHERE id IN ('forge-logo', 'forge-mark') AND filename IN ('forge-logo.svg', 'forge-mark.svg')"
-      ).run("forge-official-logo.png", "forge-official-logo.png", "image/png", officialSize);
-
-      const hasOfficialId = db
-        .prepare("SELECT id FROM media WHERE id = 'forge-official-logo'")
-        .get();
-      if (!hasOfficialId) {
-        db.prepare(
-          "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        ).run(
+    const existsOfficial = await queryOne("SELECT id FROM media WHERE id = 'forge-official-logo'");
+    if (!existsOfficial) {
+      const size = fileSizeOrZero(resolveMediaFile("forge-official-logo.png"));
+      await execute(
+        "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [
           "forge-official-logo",
           "forge-official-logo.png",
           "forge-official-logo.png",
           "image/png",
-          officialSize,
+          size,
           "company_logo",
           "Forge official 3D logo",
-          now
-        );
-      }
-    }
-  }
-
-  // Ensure forge-official-logo exists even on fresh seed
-  const officialPathCheck = resolveMediaFile("forge-official-logo.png");
-  if (officialPathCheck) {
-    const existsOfficial = db
-      .prepare("SELECT id FROM media WHERE id = 'forge-official-logo'")
-      .get();
-    if (!existsOfficial) {
-      db.prepare(
-        "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-      ).run(
-        "forge-official-logo",
-        "forge-official-logo.png",
-        "forge-official-logo.png",
-        "image/png",
-        fileSizeOrZero(officialPathCheck),
-        "company_logo",
-        "Forge official 3D logo",
-        now
+          now,
+        ]
       );
     }
   }
 
   // 3. Seed Site Settings
-  const settingsCount = (db.prepare("SELECT COUNT(*) as c FROM site_settings").get() as { c: number }).c;
-  if (settingsCount === 0) {
+  const settingsRow = await queryOne<{ c: number | string }>(
+    "SELECT COUNT(*) as c FROM site_settings"
+  );
+  if (Number(settingsRow?.c || 0) === 0) {
     const branding: BrandingSettings = {
       company_name: "Forge",
       company_tagline: "Developer Tools, Desktop AI & Engineering Studio",
@@ -376,6 +311,8 @@ function seedIfEmpty(db: Database.Database) {
       secondary_color: "#30D158",
       theme: "apple-pro",
       layout_variant: "cinematic",
+      background_style: "ash",
+      background_image_url: "",
       social_links: {
         github: "https://github.com/forge-engineering",
         twitter: "https://x.com/forge_dev",
@@ -516,97 +453,38 @@ function seedIfEmpty(db: Database.Database) {
       site_title: "Forge — Developer Tools, Desktop AI & Engineering Studio",
       title_template: "%s — Forge",
       meta_description:
-        "Forge is a software development company and technology agency building Forge ADE, Forge Desktop AI, Forge IDE, and custom software solutions.",
+        "Forge is a software development company and freelance engineering studio building Forge ADE, Forge Desktop AI, Forge IDE, and custom software solutions.",
       og_image_url: "/api/media/forge-ade-cover",
       canonical_base_url: process.env.NEXT_PUBLIC_SITE_URL || "https://forgeapi.org",
       allow_indexing: true,
       keywords:
-        "Forge, Forge ADE, Forge Desktop AI, Forge IDE, developer tools, software development company, agentic development environment, custom software engineering",
+        "Forge, Forge ADE, Forge Desktop AI, Forge IDE, developer tools, freelance software development, custom software engineering",
     };
 
-    const insertSetting = db.prepare(
-      "INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)"
-    );
-    insertSetting.run("branding", JSON.stringify(branding), now);
-    insertSetting.run("homepage", JSON.stringify(homepage), now);
-    insertSetting.run("navigation", JSON.stringify(navigation), now);
-    insertSetting.run("footer", JSON.stringify(footer), now);
-    insertSetting.run("seo", JSON.stringify(seo), now);
-  } else {
-    // Idempotent upgrades for existing databases
-    const bRow = db
-      .prepare("SELECT value_json FROM site_settings WHERE key = 'branding'")
-      .get() as { value_json: string } | undefined;
-    if (bRow) {
-      const b = safeJsonParse<BrandingSettings>(bRow.value_json, {} as BrandingSettings);
-      let changed = false;
-      if (b.main_logo_url === "/api/media/forge-logo" || !b.main_logo_url) {
-        b.main_logo_url = "/api/media/forge-official-logo";
-        b.alt_logo_url = "/api/media/forge-official-logo";
-        b.favicon_url = "/api/media/forge-official-logo";
-        changed = true;
-      }
-      if (!b.theme) {
-        b.theme = "apple-pro";
-        changed = true;
-      }
-      if (!b.layout_variant) {
-        b.layout_variant = "cinematic";
-        changed = true;
-      }
-      if (changed) {
-        db.prepare("UPDATE site_settings SET value_json = ?, updated_at = ? WHERE key = 'branding'").run(
-          JSON.stringify(b),
-          now
-        );
-      }
-    }
-
-    const nRow = db
-      .prepare("SELECT value_json FROM site_settings WHERE key = 'navigation'")
-      .get() as { value_json: string } | undefined;
-    if (nRow) {
-      const nav = safeJsonParse<NavigationSettings>(nRow.value_json, { links: [], cta_label: "", cta_href: "/contact" });
-      let navChanged = false;
-      const nextLinks = [...(nav.links || [])];
-      const ensureLink = (label: string, href: string) => {
-        if (!nextLinks.some((l) => l.href === href)) {
-          const contactIdx = nextLinks.findIndex((l) => l.href === "/contact");
-          if (contactIdx >= 0) nextLinks.splice(contactIdx, 0, { label, href });
-          else nextLinks.push({ label, href });
-          navChanged = true;
-        }
-      };
-      ensureLink("Partners", "/partners");
-      ensureLink("Advertise", "/advertise");
-      ensureLink("Donate", "/donate");
-      if (navChanged) {
-        nav.links = nextLinks;
-        db.prepare("UPDATE site_settings SET value_json = ?, updated_at = ? WHERE key = 'navigation'").run(
-          JSON.stringify(nav),
-          now
-        );
-      }
+    for (const [k, v] of [
+      ["branding", branding],
+      ["homepage", homepage],
+      ["navigation", navigation],
+      ["footer", footer],
+      ["seo", seo],
+    ] as const) {
+      await execute(
+        "INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
+        [k, JSON.stringify(v), now]
+      );
     }
   }
 
-  // Ensure customizable statuses setting exists
-  const statusesRow = db
-    .prepare("SELECT key FROM site_settings WHERE key = 'statuses'")
-    .get();
-  if (!statusesRow) {
-    db.prepare("INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)").run(
-      "statuses",
-      JSON.stringify(DEFAULT_STATUSES),
-      now
+  // Ensure statuses setting exists
+  if (!(await queryOne("SELECT key FROM site_settings WHERE key = 'statuses'"))) {
+    await execute(
+      "INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
+      ["statuses", JSON.stringify(DEFAULT_STATUSES), now]
     );
   }
 
-  // Ensure advertising & sponsors setting exists
-  const advRow = db
-    .prepare("SELECT key FROM site_settings WHERE key = 'advertising'")
-    .get();
-  if (!advRow) {
+  // Ensure advertising setting exists
+  if (!(await queryOne("SELECT key FROM site_settings WHERE key = 'advertising'"))) {
     const defaultAdvertising: AdvertisingSettings = {
       eyebrow: "Sponsors & Partnerships",
       headline: "Put your developer product in front of engineers building with Forge.",
@@ -684,18 +562,14 @@ function seedIfEmpty(db: Database.Database) {
       ],
       sponsors: [],
     };
-    db.prepare("INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)").run(
-      "advertising",
-      JSON.stringify(defaultAdvertising),
-      now
+    await execute(
+      "INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
+      ["advertising", JSON.stringify(defaultAdvertising), now]
     );
   }
 
   // Ensure partners setting exists
-  const partnersRow = db
-    .prepare("SELECT key FROM site_settings WHERE key = 'partners'")
-    .get();
-  if (!partnersRow) {
+  if (!(await queryOne("SELECT key FROM site_settings WHERE key = 'partners'"))) {
     const defaultPartners: PartnersSettings = {
       eyebrow: "Forge Partner Network",
       headline: "Building the next generation of developer software together.",
@@ -738,20 +612,18 @@ function seedIfEmpty(db: Database.Database) {
       ],
       partners: [],
     };
-    db.prepare("INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)").run(
-      "partners",
-      JSON.stringify(defaultPartners),
-      now
+    await execute(
+      "INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
+      ["partners", JSON.stringify(defaultPartners), now]
     );
   }
 
-  // Remove retired Forge API seed if still present on existing DB
-  db.prepare("DELETE FROM projects WHERE id = 'proj-forge-api' OR slug = 'forge-api'").run();
-
-  // 4. Seed Initial Forge Projects
-  const projCount = (db.prepare("SELECT COUNT(*) as c FROM projects").get() as { c: number }).c;
-  if (projCount === 0) {
-    const insertProject = db.prepare(`
+  // 4. Seed Initial Forge Projects (Forge ADE, Forge Desktop AI, Forge IDE)
+  const projCountRow = await queryOne<{ c: number | string }>(
+    "SELECT COUNT(*) as c FROM projects"
+  );
+  if (Number(projCountRow?.c || 0) === 0) {
+    const insertSql = `
       INSERT INTO projects (
         id, slug, name, tagline, short_description,
         about_overview, about_problem, about_audience, about_why,
@@ -769,10 +641,10 @@ function seedIfEmpty(db: Database.Database) {
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?
       )
-    `);
+    `;
 
     const forgeAdeId = "proj-forge-ade";
-    insertProject.run(
+    await execute(insertSql, [
       forgeAdeId,
       "forge-ade",
       "Forge ADE",
@@ -786,9 +658,9 @@ function seedIfEmpty(db: Database.Database) {
       "beta",
       1,
       1,
-      2,
+      1,
       "v0.9.4-beta",
-      "/api/media/forge-mark",
+      "/api/media/forge-official-logo",
       "/api/media/forge-ade-cover",
       JSON.stringify(["Agentic IDE", "Git Worktrees", "Parallel Agents", "Terminals", "Developer Tools"]),
       JSON.stringify([
@@ -823,12 +695,11 @@ function seedIfEmpty(db: Database.Database) {
       JSON.stringify(["macOS", "Linux", "Windows"]),
       JSON.stringify(["Rust", "TypeScript", "Git Worktree", "PTY Daemon", "MCP"]),
       "Git 2.38+, 8GB RAM minimum (16GB recommended for 3+ parallel agent workspaces).",
-      "Works with Claude Code, Codex CLI, Gemini CLI, Aider, Forge API, and custom local agent runners.",
+      "Works with Claude Code, Codex CLI, Gemini CLI, Aider, and custom local agent runners.",
       "## v0.9.4-beta\n- Added automatic worktree cleanup and branch merge preview.\n- Improved persistent PTY memory footprint under heavy test logs.\n\n## v0.9.0-beta\n- Initial public beta release with multi-agent split workspace.",
       JSON.stringify([
-        { type: "website", label: "Visit Forge ADE", url: "https://forgeapi.org/ade", primary: true },
-        { type: "download", label: "Download Beta", url: "#downloads", primary: false },
-        { type: "docs", label: "Documentation", url: "https://forgeapi.org/ade", primary: false },
+        { type: "download", label: "Download Beta", url: "#downloads", primary: true },
+        { type: "website", label: "Visit Forge ADE", url: "https://forgeapi.org/ade", primary: false },
       ]),
       "Forge ADE — Agentic Development Environment",
       "Run parallel AI coding agents with Git worktree isolation, persistent terminal sessions, and multi-workspace orchestration.",
@@ -837,17 +708,16 @@ function seedIfEmpty(db: Database.Database) {
       0,
       "Forge ADE, agentic development environment, parallel coding agents, git worktree isolation",
       now,
-      now
-    );
+      now,
+    ]);
 
-    const forgeDesktopId = "proj-forge-desktop-ai";
-    insertProject.run(
-      forgeDesktopId,
+    await execute(insertSql, [
+      "proj-forge-desktop-ai",
       "forge-desktop-ai",
       "Forge Desktop AI",
       "A fast, native desktop workspace for interacting with cloud and local AI models.",
       "A unified desktop application for engineers, researchers, and builders to run prompts, tools, structured code workflows, and local models from one calm interface.",
-      "Forge Desktop AI brings cloud models via Forge API and local inference engines into a single native-feeling desktop workspace. Designed for speed and focus, it combines a structured prompt canvas, reusable prompt libraries, local file context, and tool execution.",
+      "Forge Desktop AI brings cloud models and local inference engines into a single native-feeling desktop workspace. Designed for speed and focus, it combines a structured prompt canvas, reusable prompt libraries, local file context, and tool execution.",
       "Switching between browser tabs, disconnected chat UIs, and ad-hoc local model runners slows down daily technical work and fragments prompt history.",
       "Developers, technical writers, product teams, and power users who want one reliable desktop client for every model they use.",
       "Keyboard-driven command palette, unified access to local and cloud models, structured code blocks, and zero browser tab clutter.",
@@ -855,15 +725,15 @@ function seedIfEmpty(db: Database.Database) {
       "in_development",
       1,
       1,
-      3,
+      2,
       "v0.4.0-alpha",
-      "/api/media/forge-mark",
+      "/api/media/forge-official-logo",
       "/api/media/forge-desktop-cover",
       JSON.stringify(["Desktop App", "AI Workspace", "Local Models", "Cross-Platform"]),
       JSON.stringify([
         {
           title: "Unified Model Switcher",
-          description: "Switch between Forge API cloud models and local Ollama or llama.cpp instances mid-session.",
+          description: "Switch between cloud AI providers and local Ollama or llama.cpp instances mid-session.",
         },
         {
           title: "Structured Prompt Canvas",
@@ -886,13 +756,12 @@ function seedIfEmpty(db: Database.Database) {
         },
       ]),
       JSON.stringify(["macOS", "Windows", "Linux"]),
-      JSON.stringify(["Rust", "Tauri", "TypeScript", "SQLite", "Forge API"]),
+      JSON.stringify(["Rust", "Tauri", "TypeScript", "SQLite"]),
       "macOS 13+, Windows 11, or modern Linux (Ubuntu 22.04+ / Fedora 39+).",
-      "Native integration with Forge API, OpenAI-compatible endpoints, and local model servers.",
+      "Native integration with OpenAI-compatible endpoints and local model servers.",
       "## v0.4.0-alpha\n- Internal engineering preview with streaming backpressure and local model detection.\n- Public desktop binaries will unlock once beta testing begins.",
       JSON.stringify([
         { type: "contact", label: "Request Early Access", url: "/contact?project=Forge+Desktop+AI", primary: true },
-        { type: "website", label: "Explore Forge API", url: "https://forgeapi.org", primary: false },
       ]),
       "Forge Desktop AI — Unified Desktop AI Workspace",
       "A desktop application for interacting with cloud and local AI models, structured prompts, and developer tools.",
@@ -901,12 +770,11 @@ function seedIfEmpty(db: Database.Database) {
       0,
       "Forge Desktop AI, desktop AI application, local AI client, multi-model desktop app",
       now,
-      now
-    );
+      now,
+    ]);
 
-    const forgeIdeId = "proj-forge-ide";
-    insertProject.run(
-      forgeIdeId,
+    await execute(insertSql, [
+      "proj-forge-ide",
       "forge-ide",
       "Forge IDE",
       "A modern, low-latency code editor engineered for AI-assisted software development.",
@@ -914,14 +782,14 @@ function seedIfEmpty(db: Database.Database) {
       "Forge IDE rethinks the daily code editor around speed and clarity. Built for large codebases, it pairs instantaneous file and symbol navigation with context-aware inline diff suggestions and an integrated terminal—without overwhelming the editing surface.",
       "Modern editors often force a choice between heavyweight memory-hungry IDEs and bolted-on AI extensions that fight over keybindings and UI real estate.",
       "Full-stack engineers, systems programmers, and software teams seeking a fast, cohesive coding environment.",
-      "Native performance, clean inline diff reviews, built-in Forge API routing, and seamless handoff to Forge ADE for parallel background tasks.",
+      "Native performance, clean inline diff reviews, and seamless handoff to Forge ADE for parallel background tasks.",
       "Developer Tools",
       "coming_soon",
       1,
       1,
-      4,
+      3,
       "Pre-release",
-      "/api/media/forge-mark",
+      "/api/media/forge-official-logo",
       "/api/media/forge-ide-cover",
       JSON.stringify(["IDE", "Code Editor", "AI-Assisted Coding", "Developer Tools"]),
       JSON.stringify([
@@ -939,7 +807,7 @@ function seedIfEmpty(db: Database.Database) {
         },
         {
           title: "Native Forge Ecosystem Sync",
-          description: "Connect directly to Forge API for model selection and hand off long-running tasks to Forge ADE.",
+          description: "Hand off long-running tasks directly to Forge ADE with shared Git worktrees.",
         },
       ]),
       JSON.stringify([
@@ -950,7 +818,7 @@ function seedIfEmpty(db: Database.Database) {
         },
       ]),
       JSON.stringify(["macOS", "Windows", "Linux"]),
-      JSON.stringify(["Rust", "Tree-sitter", "LSP", "TypeScript", "Forge API"]),
+      JSON.stringify(["Rust", "Tree-sitter", "LSP", "TypeScript"]),
       "Planned support for Apple Silicon, x86_64 Linux, and Windows 11.",
       "Full Language Server Protocol (LSP) and Tree-sitter grammar compatibility.",
       "## Roadmap\n- Core editor engine and LSP bridge complete.\n- Inline diff engine and Forge ADE handoff in active development.",
@@ -964,19 +832,18 @@ function seedIfEmpty(db: Database.Database) {
       0,
       "Forge IDE, AI code editor, developer IDE, modern integrated development environment",
       now,
-      now
-    );
+      now,
+    ]);
 
-    // Seed sample downloads for Forge ADE (beta)
-    const insertDownload = db.prepare(`
+    const dlSql = `
       INSERT INTO project_downloads (
         id, project_id, label, version, platform, architecture, description,
         source_type, storage_filename, original_filename, file_size_bytes, external_url,
         enabled, download_count, release_notes, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+    `;
 
-    insertDownload.run(
+    await execute(dlSql, [
       "dl-forge-ade-mac",
       forgeAdeId,
       "Forge ADE for macOS",
@@ -993,10 +860,10 @@ function seedIfEmpty(db: Database.Database) {
       0,
       "Public beta installer for macOS 13+ (Apple Silicon & Intel).",
       now,
-      now
-    );
+      now,
+    ]);
 
-    insertDownload.run(
+    await execute(dlSql, [
       "dl-forge-ade-linux",
       forgeAdeId,
       "Forge ADE for Linux",
@@ -1013,13 +880,15 @@ function seedIfEmpty(db: Database.Database) {
       0,
       "Includes systemd user service for persistent workspace daemon.",
       now,
-      now
-    );
+      now,
+    ]);
   }
 
   // 5. Seed Agency Services
-  const svcCount = (db.prepare("SELECT COUNT(*) as c FROM services").get() as { c: number }).c;
-  if (svcCount === 0) {
+  const svcCountRow = await queryOne<{ c: number | string }>(
+    "SELECT COUNT(*) as c FROM services"
+  );
+  if (Number(svcCountRow?.c || 0) === 0) {
     const seedServices = [
       {
         name: "Website Development",
@@ -1128,39 +997,42 @@ function seedIfEmpty(db: Database.Database) {
       },
     ];
 
-    const insertSvc = db.prepare(`
-      INSERT INTO services (
-        id, name, slug, description, cover_url, features_json,
-        starting_price, cta_label, cta_url, visible, display_order,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    seedServices.forEach((s, idx) => {
-      insertSvc.run(
-        crypto.randomUUID(),
-        s.name,
-        s.slug,
-        s.description,
-        "",
-        JSON.stringify(s.features),
-        s.starting_price,
-        s.cta_label,
-        s.cta_url,
-        1,
-        idx + 1,
-        now,
-        now
+    for (let idx = 0; idx < seedServices.length; idx++) {
+      const s = seedServices[idx];
+      await execute(
+        `INSERT INTO services (
+          id, name, slug, description, cover_url, features_json,
+          starting_price, cta_label, cta_url, visible, display_order,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          crypto.randomUUID(),
+          s.name,
+          s.slug,
+          s.description,
+          "",
+          JSON.stringify(s.features),
+          s.starting_price,
+          s.cta_label,
+          s.cta_url,
+          1,
+          idx + 1,
+          now,
+          now,
+        ]
       );
-    });
+    }
   }
 
-  // 6. Seed initial activity entry if empty
-  const actCount = (db.prepare("SELECT COUNT(*) as c FROM activity_log").get() as { c: number }).c;
-  if (actCount === 0) {
-    db.prepare(
-      "INSERT INTO activity_log (action, entity_type, entity_name, actor_email, created_at) VALUES (?, ?, ?, ?, ?)"
-    ).run("initialized", "system", "Forge Platform & Ecosystem", "system", now);
+  // 6. Seed initial activity entry
+  const actCountRow = await queryOne<{ c: number | string }>(
+    "SELECT COUNT(*) as c FROM activity_log"
+  );
+  if (Number(actCountRow?.c || 0) === 0) {
+    await execute(
+      "INSERT INTO activity_log (action, entity_type, entity_name, actor_email, created_at) VALUES (?, ?, ?, ?, ?)",
+      ["initialized", "system", "Forge Platform & Ecosystem", "system", now]
+    );
   }
 }
 
@@ -1271,24 +1143,24 @@ export function mapMediaRow(row: Record<string, unknown>): MediaAsset {
   };
 }
 
-export function logActivity(
+export async function logActivity(
   action: string,
   entity_type: string,
   entity_name: string,
   actor_email: string
 ) {
-  const db = getDb();
-  db.prepare(
-    "INSERT INTO activity_log (action, entity_type, entity_name, actor_email, created_at) VALUES (?, ?, ?, ?, ?)"
-  ).run(action, entity_type, entity_name, actor_email, new Date().toISOString());
+  await ensureDb();
+  await execute(
+    "INSERT INTO activity_log (action, entity_type, entity_name, actor_email, created_at) VALUES (?, ?, ?, ?, ?)",
+    [action, entity_type, entity_name, actor_email, new Date().toISOString()]
+  );
 }
 
-export function getSiteBundle(): SiteBundle {
-  const db = getDb();
-  const rows = db.prepare("SELECT key, value_json FROM site_settings").all() as {
-    key: string;
-    value_json: string;
-  }[];
+export async function getSiteBundle(): Promise<SiteBundle> {
+  await ensureDb();
+  const rows = await queryAll<{ key: string; value_json: string }>(
+    "SELECT key, value_json FROM site_settings"
+  );
   const map = new Map<string, unknown>();
   for (const r of rows) {
     map.set(r.key, safeJsonParse(r.value_json, {}));
@@ -1305,90 +1177,98 @@ export function getSiteBundle(): SiteBundle {
   };
 }
 
-export function getSetting<T>(key: string): T {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT value_json FROM site_settings WHERE key = ?")
-    .get(key) as { value_json: string } | undefined;
+export async function getSetting<T>(key: string): Promise<T> {
+  await ensureDb();
+  const row = await queryOne<{ value_json: string }>(
+    "SELECT value_json FROM site_settings WHERE key = ?",
+    [key]
+  );
   return safeJsonParse(row?.value_json, {} as T);
 }
 
-export function saveSetting(key: string, value: unknown) {
-  const db = getDb();
+export async function saveSetting(key: string, value: unknown): Promise<void> {
+  await ensureDb();
   const now = new Date().toISOString();
-  db.prepare(
+  await execute(
     `INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
-  ).run(key, JSON.stringify(value), now);
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+    [key, JSON.stringify(value), now]
+  );
 }
 
-export function getProjects(options?: {
+export async function getProjects(options?: {
   publishedOnly?: boolean;
   featuredOnly?: boolean;
   includeDownloads?: boolean;
-}): Project[] {
-  const db = getDb();
+}): Promise<Project[]> {
+  await ensureDb();
   const where: string[] = [];
   if (options?.publishedOnly) where.push("published = 1");
   if (options?.featuredOnly) where.push("featured = 1");
   const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const rows = db
-    .prepare(`SELECT * FROM projects ${clause} ORDER BY display_order ASC, created_at DESC`)
-    .all() as Record<string, unknown>[];
+  const rows = await queryAll<Record<string, unknown>>(
+    `SELECT * FROM projects ${clause} ORDER BY display_order ASC, created_at DESC`
+  );
 
-  return rows.map((r) => {
+  const results: Project[] = [];
+  for (const r of rows) {
     let downloads: ProjectDownload[] | undefined;
     if (options?.includeDownloads) {
-      const dlRows = db
-        .prepare("SELECT * FROM project_downloads WHERE project_id = ? ORDER BY created_at ASC")
-        .all(String(r.id)) as Record<string, unknown>[];
+      const dlRows = await queryAll<Record<string, unknown>>(
+        "SELECT * FROM project_downloads WHERE project_id = ? ORDER BY created_at ASC",
+        [String(r.id)]
+      );
       downloads = dlRows.map(mapDownloadRow);
     }
-    return mapProjectRow(r, downloads);
-  });
+    results.push(mapProjectRow(r, downloads));
+  }
+  return results;
 }
 
-export function getProjectBySlug(slug: string, publishedOnly = true): Project | null {
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT * FROM projects WHERE slug = ? ${publishedOnly ? "AND published = 1" : ""}`
-    )
-    .get(slug) as Record<string, unknown> | undefined;
+export async function getProjectBySlug(
+  slug: string,
+  publishedOnly = true
+): Promise<Project | null> {
+  await ensureDb();
+  const row = await queryOne<Record<string, unknown>>(
+    `SELECT * FROM projects WHERE slug = ? ${publishedOnly ? "AND published = 1" : ""}`,
+    [slug]
+  );
   if (!row) return null;
-  const dlRows = db
-    .prepare("SELECT * FROM project_downloads WHERE project_id = ? ORDER BY created_at ASC")
-    .all(String(row.id)) as Record<string, unknown>[];
+  const dlRows = await queryAll<Record<string, unknown>>(
+    "SELECT * FROM project_downloads WHERE project_id = ? ORDER BY created_at ASC",
+    [String(row.id)]
+  );
   return mapProjectRow(row, dlRows.map(mapDownloadRow));
 }
 
-export function getProjectById(id: string): Project | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM projects WHERE id = ?")
-    .get(id) as Record<string, unknown> | undefined;
+export async function getProjectById(id: string): Promise<Project | null> {
+  await ensureDb();
+  const row = await queryOne<Record<string, unknown>>(
+    "SELECT * FROM projects WHERE id = ?",
+    [id]
+  );
   if (!row) return null;
-  const dlRows = db
-    .prepare("SELECT * FROM project_downloads WHERE project_id = ? ORDER BY created_at ASC")
-    .all(String(row.id)) as Record<string, unknown>[];
+  const dlRows = await queryAll<Record<string, unknown>>(
+    "SELECT * FROM project_downloads WHERE project_id = ? ORDER BY created_at ASC",
+    [String(row.id)]
+  );
   return mapProjectRow(row, dlRows.map(mapDownloadRow));
 }
 
-export function getServices(visibleOnly = true): ServiceItem[] {
-  const db = getDb();
-  const rows = db
-    .prepare(
-      `SELECT * FROM services ${visibleOnly ? "WHERE visible = 1" : ""} ORDER BY display_order ASC, created_at ASC`
-    )
-    .all() as Record<string, unknown>[];
+export async function getServices(visibleOnly = true): Promise<ServiceItem[]> {
+  await ensureDb();
+  const rows = await queryAll<Record<string, unknown>>(
+    `SELECT * FROM services ${visibleOnly ? "WHERE visible = 1" : ""} ORDER BY display_order ASC, created_at ASC`
+  );
   return rows.map(mapServiceRow);
 }
 
-export function getContacts(): ContactSubmission[] {
-  const db = getDb();
-  const rows = db
-    .prepare("SELECT * FROM contact_submissions ORDER BY created_at DESC")
-    .all() as Record<string, unknown>[];
+export async function getContacts(): Promise<ContactSubmission[]> {
+  await ensureDb();
+  const rows = await queryAll<Record<string, unknown>>(
+    "SELECT * FROM contact_submissions ORDER BY created_at DESC"
+  );
   return rows.map((r) => ({
     id: String(r.id),
     name: String(r.name),
@@ -1403,49 +1283,22 @@ export function getContacts(): ContactSubmission[] {
   }));
 }
 
-export function getMediaAssets(category?: string): MediaAsset[] {
-  const db = getDb();
+export async function getMediaAssets(category?: string): Promise<MediaAsset[]> {
+  await ensureDb();
   const rows = category
-    ? (db
-        .prepare("SELECT * FROM media WHERE category = ? ORDER BY created_at DESC")
-        .all(category) as Record<string, unknown>[])
-    : (db
-        .prepare("SELECT * FROM media ORDER BY created_at DESC")
-        .all() as Record<string, unknown>[]);
+    ? await queryAll<Record<string, unknown>>(
+        "SELECT id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at FROM media WHERE category = ? ORDER BY created_at DESC",
+        [category]
+      )
+    : await queryAll<Record<string, unknown>>(
+        "SELECT id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at FROM media ORDER BY created_at DESC"
+      );
   return rows.map(mapMediaRow);
 }
 
-export function getDashboardStats() {
-  const db = getDb();
-  const totalProjects = (db.prepare("SELECT COUNT(*) as c FROM projects").get() as { c: number }).c;
-  const publishedProjects = (
-    db.prepare("SELECT COUNT(*) as c FROM projects WHERE published = 1").get() as { c: number }
-  ).c;
-  const inDevProjects = (
-    db
-      .prepare("SELECT COUNT(*) as c FROM projects WHERE status IN ('in_development', 'coming_soon')")
-      .get() as { c: number }
-  ).c;
-  const totalServices = (db.prepare("SELECT COUNT(*) as c FROM services").get() as { c: number }).c;
-  const totalContacts = (
-    db.prepare("SELECT COUNT(*) as c FROM contact_submissions").get() as { c: number }
-  ).c;
-  const pendingContacts = (
-    db
-      .prepare("SELECT COUNT(*) as c FROM contact_submissions WHERE status = 'pending'")
-      .get() as { c: number }
-  ).c;
-  const totalMedia = (db.prepare("SELECT COUNT(*) as c FROM media").get() as { c: number }).c;
-  const totalDownloads = (
-    db.prepare("SELECT COALESCE(SUM(download_count), 0) as s FROM project_downloads").get() as {
-      s: number;
-    }
-  ).s;
-  const recentActivity = db
-    .prepare("SELECT * FROM activity_log ORDER BY id DESC LIMIT 12")
-    .all() as ActivityEntry[];
-
-  return {
+export async function getDashboardStats() {
+  await ensureDb();
+  const [
     totalProjects,
     publishedProjects,
     inDevProjects,
@@ -1454,6 +1307,34 @@ export function getDashboardStats() {
     pendingContacts,
     totalMedia,
     totalDownloads,
+    recentActivity,
+  ] = await Promise.all([
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM projects"),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM projects WHERE published = 1"),
+    queryOne<{ c: number | string }>(
+      "SELECT COUNT(*) as c FROM projects WHERE status IN ('in_development', 'coming_soon')"
+    ),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM services"),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM contact_submissions"),
+    queryOne<{ c: number | string }>(
+      "SELECT COUNT(*) as c FROM contact_submissions WHERE status = 'pending'"
+    ),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM media"),
+    queryOne<{ s: number | string }>(
+      "SELECT COALESCE(SUM(download_count), 0) as s FROM project_downloads"
+    ),
+    queryAll<ActivityEntry>("SELECT * FROM activity_log ORDER BY id DESC LIMIT 12"),
+  ]);
+
+  return {
+    totalProjects: Number(totalProjects?.c || 0),
+    publishedProjects: Number(publishedProjects?.c || 0),
+    inDevProjects: Number(inDevProjects?.c || 0),
+    totalServices: Number(totalServices?.c || 0),
+    totalContacts: Number(totalContacts?.c || 0),
+    pendingContacts: Number(pendingContacts?.c || 0),
+    totalMedia: Number(totalMedia?.c || 0),
+    totalDownloads: Number(totalDownloads?.s || 0),
     recentActivity,
   };
 }

@@ -15,10 +15,10 @@ export default async function AdminEditProjectPage({
   if (!user) redirect("/admin/login");
 
   const { id } = await params;
-  const project = getProjectById(id);
+  const project = await getProjectById(id);
   if (!project) notFound();
 
-  const stats = getDashboardStats();
+  const stats = await getDashboardStats();
   return (
     <AdminShell userEmail={user.email} pendingContacts={stats.pendingContacts}>
       <ProjectEditorClient initialProject={project} />

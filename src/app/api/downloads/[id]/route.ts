@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, getSiteBundle, resolveDownloadFile } from "@/lib/db";
+import { ensureDb, execute, getSiteBundle, queryOne, resolveDownloadFile } from "@/lib/db";
 import { resolveStatusMeta, type ProjectStatus } from "@/lib/types";
 
 export async function GET(
@@ -13,32 +13,30 @@ export async function GET(
     return NextResponse.json({ error: "Download not found" }, { status: 404 });
   }
 
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT d.*, p.published as project_published, p.status as project_status
-       FROM project_downloads d
-       JOIN projects p ON p.id = d.project_id
-       WHERE d.id = ?`
-    )
-    .get(id) as
-    | {
-        id: string;
-        source_type: string;
-        storage_filename: string | null;
-        original_filename: string | null;
-        external_url: string | null;
-        enabled: number;
-        project_published: number;
-        project_status: ProjectStatus;
-      }
-    | undefined;
+  await ensureDb();
+  const row = await queryOne<{
+    id: string;
+    source_type: string;
+    storage_filename: string | null;
+    original_filename: string | null;
+    external_url: string | null;
+    enabled: number;
+    project_published: number;
+    project_status: ProjectStatus;
+  }>(
+    `SELECT d.*, p.published as project_published, p.status as project_status
+     FROM project_downloads d
+     JOIN projects p ON p.id = d.project_id
+     WHERE d.id = ?`,
+    [id]
+  );
 
   if (!row || !row.enabled || !row.project_published) {
     return NextResponse.json({ error: "Download unavailable" }, { status: 404 });
   }
 
-  const statusMeta = resolveStatusMeta(row.project_status, getSiteBundle().statuses);
+  const { statuses } = await getSiteBundle();
+  const statusMeta = resolveStatusMeta(row.project_status, statuses);
   if (!statusMeta.downloadable) {
     return NextResponse.json(
       { error: "Downloads are not available while this project is in its current status." },
@@ -46,9 +44,10 @@ export async function GET(
     );
   }
 
-  db.prepare(
-    "UPDATE project_downloads SET download_count = download_count + 1 WHERE id = ?"
-  ).run(row.id);
+  await execute(
+    "UPDATE project_downloads SET download_count = download_count + 1 WHERE id = ?",
+    [row.id]
+  );
 
   if (row.source_type === "external" && row.external_url) {
     if (
@@ -68,7 +67,7 @@ export async function GET(
     }
     const downloadName = (row.original_filename || safeName).replace(/["\r\n]/g, "");
     const buffer = fs.readFileSync(filePath);
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         "Content-Type": "application/octet-stream",

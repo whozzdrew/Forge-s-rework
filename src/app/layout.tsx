@@ -18,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { branding, seo } = getSiteBundle();
+  const { branding, seo } = await getSiteBundle();
   const baseUrl = seo.canonical_base_url || "https://forgeapi.org";
 
   return {
@@ -56,12 +56,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { branding } = getSiteBundle();
+  const { branding } = await getSiteBundle();
   const accent = branding?.primary_color || "#F5F5F7";
   const accentSecondary = branding?.secondary_color || "#30D158";
   const theme = branding?.theme || "apple-pro";

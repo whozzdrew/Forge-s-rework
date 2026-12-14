@@ -11,8 +11,8 @@ export const metadata: Metadata = {
     "Explore the Forge software ecosystem: AI infrastructure, agentic development environments, desktop AI applications, and developer tools.",
 };
 
-export default function ProjectsPage() {
-  const projects = getProjects({ publishedOnly: true });
+export default async function ProjectsPage() {
+  const projects = await getProjects({ publishedOnly: true });
 
   return (
     <PublicShell>

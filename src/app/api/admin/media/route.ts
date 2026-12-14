@@ -1,9 +1,19 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
-import { getDb, getMediaAssets, logActivity, mapMediaRow, STORAGE_MEDIA_DIR } from "@/lib/db";
+import {
+  ensureDb,
+  execute,
+  getMediaAssets,
+  isPostgres,
+  logActivity,
+  mapMediaRow,
+  queryOne,
+  STORAGE_MEDIA_DIR,
+} from "@/lib/db";
 import { ALLOWED_IMAGE_MIMES, MAX_IMAGE_SIZE } from "@/lib/validation";
 
 const VALID_CATEGORIES = new Set([
@@ -20,7 +30,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
   const category = req.nextUrl.searchParams.get("category") || undefined;
-  return NextResponse.json({ media: getMediaAssets(category) });
+  return NextResponse.json({ media: await getMediaAssets(category) });
 }
 
 export async function POST(req: NextRequest) {
@@ -57,7 +67,6 @@ export async function POST(req: NextRequest) {
   const originalName = path.basename(file.name || `upload${ext}`);
   const bytes = Buffer.from(await file.arrayBuffer());
 
-  // Basic SVG sanitization: disallow <script> tags in uploaded SVGs
   if (file.type === "image/svg+xml") {
     const svgText = bytes.toString("utf8");
     if (/<script[\s>]/i.test(svgText) || /on\w+\s*=/i.test(svgText)) {
@@ -68,17 +77,25 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  fs.mkdirSync(STORAGE_MEDIA_DIR, { recursive: true });
-  fs.writeFileSync(path.join(STORAGE_MEDIA_DIR, filename), bytes);
+  const dataBase64 = isPostgres() || process.env.VERCEL === "1" ? bytes.toString("base64") : null;
+  if (!dataBase64) {
+    fs.mkdirSync(STORAGE_MEDIA_DIR, { recursive: true });
+    fs.writeFileSync(path.join(STORAGE_MEDIA_DIR, filename), bytes);
+  }
 
-  const db = getDb();
+  await ensureDb();
   const now = new Date().toISOString();
-  db.prepare(
-    `INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, filename, originalName, file.type, bytes.length, category, altText || originalName, now);
+  await execute(
+    `INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, data_base64, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, filename, originalName, file.type, bytes.length, category, altText || originalName, dataBase64, now]
+  );
 
-  const row = db.prepare("SELECT * FROM media WHERE id = ?").get(id) as Record<string, unknown>;
-  logActivity("uploaded", "media", originalName, auth.user.email);
+  const row = (await queryOne(
+    "SELECT id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at FROM media WHERE id = ?",
+    [id]
+  )) as Record<string, unknown>;
+  await logActivity("uploaded", "media", originalName, auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ media: mapMediaRow(row) }, { status: 201 });
 }

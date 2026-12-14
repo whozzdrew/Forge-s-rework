@@ -10,9 +10,9 @@ export default async function AdminProjectsPage() {
   const user = await getAdminSession();
   if (!user) redirect("/admin/login");
 
-  const projects = getProjects({ includeDownloads: true });
-  const { statuses } = getSiteBundle();
-  const stats = getDashboardStats();
+  const projects = await getProjects({ includeDownloads: true });
+  const { statuses } = await getSiteBundle();
+  const stats = await getDashboardStats();
 
   return (
     <AdminShell userEmail={user.email} pendingContacts={stats.pendingContacts}>

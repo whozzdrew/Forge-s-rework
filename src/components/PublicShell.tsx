@@ -3,10 +3,10 @@ import { BackgroundEngine } from "./BackgroundEngine";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
-export function PublicShell({ children }: { children: React.ReactNode }) {
-  const { branding, navigation, footer } = getSiteBundle();
-  const projects = getProjects({ publishedOnly: true });
-  const services = getServices(true);
+export async function PublicShell({ children }: { children: React.ReactNode }) {
+  const { branding, navigation, footer } = await getSiteBundle();
+  const projects = await getProjects({ publishedOnly: true });
+  const services = await getServices(true);
 
   return (
     <>

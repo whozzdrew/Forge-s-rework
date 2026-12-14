@@ -31,8 +31,8 @@ const PROCESS_STEPS = [
   },
 ];
 
-export default function ServicesPage() {
-  const services = getServices(true);
+export default async function ServicesPage() {
+  const services = await getServices(true);
 
   return (
     <PublicShell>

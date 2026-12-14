@@ -1,8 +1,16 @@
 import fs from "fs";
 import path from "path";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
-import { getDb, logActivity, mapDownloadRow, STORAGE_DOWNLOADS_DIR } from "@/lib/db";
+import {
+  ensureDb,
+  execute,
+  logActivity,
+  mapDownloadRow,
+  queryOne,
+  STORAGE_DOWNLOADS_DIR,
+} from "@/lib/db";
 import { ALLOWED_DOWNLOAD_EXTENSIONS, MAX_DOWNLOAD_SIZE } from "@/lib/validation";
 
 export async function PATCH(
@@ -13,10 +21,11 @@ export async function PATCH(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const db = getDb();
-  const existing = db
-    .prepare("SELECT * FROM project_downloads WHERE id = ?")
-    .get(id) as Record<string, unknown> | undefined;
+  await ensureDb();
+  const existing = await queryOne<Record<string, unknown>>(
+    "SELECT * FROM project_downloads WHERE id = ?",
+    [id]
+  );
   if (!existing) {
     return NextResponse.json({ error: "Download not found" }, { status: 404 });
   }
@@ -39,7 +48,6 @@ export async function PATCH(
       return NextResponse.json({ error: `Extension "${ext}" not allowed` }, { status: 400 });
     }
 
-    // Delete old file if present
     if (existing.storage_filename) {
       const oldPath = path.join(STORAGE_DOWNLOADS_DIR, path.basename(String(existing.storage_filename)));
       if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
@@ -47,13 +55,15 @@ export async function PATCH(
 
     const storageFilename = `${id}${ext}`;
     const bytes = Buffer.from(await file.arrayBuffer());
+    fs.mkdirSync(STORAGE_DOWNLOADS_DIR, { recursive: true });
     fs.writeFileSync(path.join(STORAGE_DOWNLOADS_DIR, storageFilename), bytes);
 
-    db.prepare(
+    await execute(
       `UPDATE project_downloads
        SET source_type = 'file', storage_filename = ?, original_filename = ?, file_size_bytes = ?, external_url = NULL, updated_at = ?
-       WHERE id = ?`
-    ).run(storageFilename, originalName, bytes.length, now, id);
+       WHERE id = ?`,
+      [storageFilename, originalName, bytes.length, now, id]
+    );
   } else {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -80,28 +90,31 @@ export async function PATCH(
         ? String(existing.external_url)
         : null;
 
-    db.prepare(
+    await execute(
       `UPDATE project_downloads
        SET label = ?, version = ?, platform = ?, architecture = ?, description = ?, release_notes = ?, enabled = ?, external_url = ?, updated_at = ?
-       WHERE id = ?`
-    ).run(
-      label,
-      version,
-      platform,
-      architecture,
-      description,
-      release_notes,
-      enabled,
-      external_url,
-      now,
-      id
+       WHERE id = ?`,
+      [
+        label,
+        version,
+        platform,
+        architecture,
+        description,
+        release_notes,
+        enabled,
+        external_url,
+        now,
+        id,
+      ]
     );
   }
 
-  const updated = db
-    .prepare("SELECT * FROM project_downloads WHERE id = ?")
-    .get(id) as Record<string, unknown>;
-  logActivity("updated", "download", String(updated.label), auth.user.email);
+  const updated = (await queryOne("SELECT * FROM project_downloads WHERE id = ?", [id])) as Record<
+    string,
+    unknown
+  >;
+  await logActivity("updated", "download", String(updated.label), auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ download: mapDownloadRow(updated) });
 }
 
@@ -113,10 +126,11 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
   const { id } = await context.params;
 
-  const db = getDb();
-  const existing = db
-    .prepare("SELECT * FROM project_downloads WHERE id = ?")
-    .get(id) as Record<string, unknown> | undefined;
+  await ensureDb();
+  const existing = await queryOne<Record<string, unknown>>(
+    "SELECT * FROM project_downloads WHERE id = ?",
+    [id]
+  );
   if (!existing) {
     return NextResponse.json({ error: "Download not found" }, { status: 404 });
   }
@@ -126,7 +140,8 @@ export async function DELETE(
     if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
   }
 
-  db.prepare("DELETE FROM project_downloads WHERE id = ?").run(id);
-  logActivity("deleted", "download", String(existing.label), auth.user.email);
+  await execute("DELETE FROM project_downloads WHERE id = ?", [id]);
+  await logActivity("deleted", "download", String(existing.label), auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }

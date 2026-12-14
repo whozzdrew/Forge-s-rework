@@ -39,8 +39,8 @@ const IMPACT_AREAS = [
   },
 ];
 
-export default function DonatePage() {
-  const { branding } = getSiteBundle();
+export default async function DonatePage() {
+  const { branding } = await getSiteBundle();
 
   return (
     <PublicShell>

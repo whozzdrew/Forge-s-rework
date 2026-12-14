@@ -45,8 +45,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const project = getProjectBySlug(slug, true);
-  const { seo, branding } = getSiteBundle();
+  const project = await getProjectBySlug(slug, true);
+  const { seo, branding } = await getSiteBundle();
   if (!project) return { title: "Project Not Found" };
 
   const title = project.seo_title || `${project.name} — ${project.category}`;
@@ -87,10 +87,10 @@ export default async function ProjectDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const project = getProjectBySlug(slug, true);
+  const project = await getProjectBySlug(slug, true);
   if (!project) notFound();
 
-  const { branding, seo, statuses } = getSiteBundle();
+  const { branding, seo, statuses } = await getSiteBundle();
   const statusMeta = resolveStatusMeta(project.status, statuses);
   const enabledDownloads = (project.downloads || []).filter((d) => d.enabled);
   const canDownload = statusMeta.downloadable && enabledDownloads.length > 0;

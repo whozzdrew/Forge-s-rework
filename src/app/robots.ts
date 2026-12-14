@@ -3,8 +3,8 @@ import { getSiteBundle } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export default function robots(): MetadataRoute.Robots {
-  const { seo } = getSiteBundle();
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const { seo } = await getSiteBundle();
   const baseUrl = (seo.canonical_base_url || "https://forgeapi.org").replace(/\/$/, "");
 
   if (!seo.allow_indexing) {

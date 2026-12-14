@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession, requireAdminApi } from "@/lib/auth";
-import { getDb, hashPassword, verifyPassword } from "@/lib/db";
+import { ensureDb, execute, hashPassword, queryOne, verifyPassword } from "@/lib/db";
 
 export async function GET() {
   const user = await getAdminSession();
@@ -29,18 +29,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = getDb();
-  const row = db
-    .prepare("SELECT password_hash FROM users WHERE id = ?")
-    .get(auth.user.id) as { password_hash: string } | undefined;
+  await ensureDb();
+  const row = await queryOne<{ password_hash: string }>(
+    "SELECT password_hash FROM users WHERE email = ?",
+    [auth.user.email]
+  );
 
   if (!row || !verifyPassword(parsed.data.currentPassword, row.password_hash)) {
     return NextResponse.json({ error: "Current password is incorrect." }, { status: 400 });
   }
 
-  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+  await execute("UPDATE users SET password_hash = ? WHERE email = ?", [
     hashPassword(parsed.data.newPassword),
-    auth.user.id
-  );
+    auth.user.email,
+  ]);
   return NextResponse.json({ ok: true });
 }

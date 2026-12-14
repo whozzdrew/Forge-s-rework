@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     "Explore the Forge Partner Network — technology integrations, engineering studio alliances, and ecosystem collaborators.",
 };
 
-export default function PartnersPage() {
-  const { partners: cfg, branding } = getSiteBundle();
+export default async function PartnersPage() {
+  const { partners: cfg, branding } = await getSiteBundle();
   const activePartners = (cfg?.partners || []).filter((p) => p.active);
   const tracks = cfg?.tracks || [];
 

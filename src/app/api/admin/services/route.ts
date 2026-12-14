@@ -1,13 +1,21 @@
 import crypto from "crypto";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth";
-import { getDb, getServices, logActivity, mapServiceRow } from "@/lib/db";
+import {
+  ensureDb,
+  execute,
+  getServices,
+  logActivity,
+  mapServiceRow,
+  queryOne,
+} from "@/lib/db";
 import { serviceInputSchema, slugify } from "@/lib/validation";
 
 export async function GET() {
   const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
-  return NextResponse.json({ services: getServices(false) });
+  return NextResponse.json({ services: await getServices(false) });
 }
 
 export async function POST(req: NextRequest) {
@@ -26,38 +34,43 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = getDb();
+  await ensureDb();
   const d = parsed.data;
-  const conflict = db.prepare("SELECT id FROM services WHERE slug = ?").get(d.slug);
+  const conflict = await queryOne("SELECT id FROM services WHERE slug = ?", [d.slug]);
   if (conflict) {
     return NextResponse.json({ error: "A service with this slug already exists." }, { status: 409 });
   }
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO services (
+  await execute(
+    `INSERT INTO services (
       id, name, slug, description, cover_url, features_json,
       starting_price, cta_label, cta_url, visible, display_order,
       created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    d.name,
-    d.slug,
-    d.description,
-    d.cover_url,
-    JSON.stringify(d.features),
-    d.starting_price,
-    d.cta_label,
-    d.cta_url,
-    d.visible ? 1 : 0,
-    d.display_order,
-    now,
-    now
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      d.name,
+      d.slug,
+      d.description,
+      d.cover_url,
+      JSON.stringify(d.features),
+      d.starting_price,
+      d.cta_label,
+      d.cta_url,
+      d.visible ? 1 : 0,
+      d.display_order,
+      now,
+      now,
+    ]
   );
 
-  const row = db.prepare("SELECT * FROM services WHERE id = ?").get(id) as Record<string, unknown>;
-  logActivity("created", "service", d.name, auth.user.email);
+  const row = (await queryOne("SELECT * FROM services WHERE id = ?", [id])) as Record<
+    string,
+    unknown
+  >;
+  await logActivity("created", "service", d.name, auth.user.email);
+  revalidatePath("/", "layout");
   return NextResponse.json({ service: mapServiceRow(row) }, { status: 201 });
 }

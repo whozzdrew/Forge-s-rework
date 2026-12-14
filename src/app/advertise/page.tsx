@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     "Sponsor Forge products, developer tools, and release channels. High-craft, developer-native ad spots and partner placements.",
 };
 
-export default function AdvertisePage() {
-  const { advertising, branding } = getSiteBundle();
+export default async function AdvertisePage() {
+  const { advertising, branding } = await getSiteBundle();
   const activeSponsors = (advertising?.sponsors || []).filter((s) => s.active);
   const packages = advertising?.packages || [];
 
