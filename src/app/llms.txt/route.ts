@@ -19,6 +19,9 @@ export async function GET() {
     "",
     `Official Website: ${baseUrl}`,
     `Contact & Hire Forge: ${baseUrl}/contact (${footer.contact_email || "hello@forgeapi.org"})`,
+    ...(branding.social_links?.discord
+      ? [`Discord Community: ${branding.social_links.discord}`]
+      : []),
     `Full Documentation for LLMs: ${baseUrl}/llms-full.txt`,
     "",
     "## Products & Software Ecosystem",

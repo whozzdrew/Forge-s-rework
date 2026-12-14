@@ -76,6 +76,17 @@ export default async function ContactPage({
                     Send technical specs, RFP documents, or partnership notes straight to our team.
                   </p>
                   {footer.contact_email && <ContactEmailCopy email={footer.contact_email} />}
+                  {branding.social_links?.discord && (
+                    <a
+                      href={branding.social_links.discord}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-secondary"
+                      style={{ marginTop: 12, width: "100%", justifyContent: "center" }}
+                    >
+                      Join Forge Discord Community →
+                    </a>
+                  )}
 
                   <div
                     style={{

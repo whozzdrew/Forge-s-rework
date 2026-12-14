@@ -348,7 +348,7 @@ async function seedIfEmpty() {
         github: "https://github.com/forge-engineering",
         twitter: "https://x.com/forge_dev",
         linkedin: "https://linkedin.com/company/forge-software",
-        discord: "https://discord.gg/forge",
+        discord: "https://discord.gg/Za3uQ2t4Dj",
         youtube: "",
       },
     };
@@ -647,6 +647,26 @@ async function seedIfEmpty() {
       "INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
       ["partners", JSON.stringify(defaultPartners), now]
     );
+  }
+
+  // Migrate legacy placeholder Discord URL on existing databases
+  const brandingRow = await queryOne<{ value_json: string }>(
+    "SELECT value_json FROM site_settings WHERE key = 'branding'"
+  );
+  if (brandingRow?.value_json) {
+    const parsed = safeJsonParse<BrandingSettings | null>(brandingRow.value_json, null);
+    if (
+      parsed &&
+      parsed.social_links &&
+      (!parsed.social_links.discord ||
+        parsed.social_links.discord === "https://discord.gg/forge")
+    ) {
+      parsed.social_links.discord = "https://discord.gg/Za3uQ2t4Dj";
+      await execute(
+        "UPDATE site_settings SET value_json = ?, updated_at = ? WHERE key = 'branding'",
+        [JSON.stringify(parsed), now]
+      );
+    }
   }
 
   // 4. Seed Initial Forge Projects (Forge ADE, Forge Desktop AI, Forge IDE)
