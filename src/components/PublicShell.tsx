@@ -1,5 +1,5 @@
 import { getProjects, getServices, getSiteBundle } from "@/lib/db";
-import { AshCanvas } from "./AshCanvas";
+import { BackgroundEngine } from "./BackgroundEngine";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
@@ -10,7 +10,11 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <AshCanvas />
+      <BackgroundEngine
+        style={branding.background_style || "ash"}
+        imageUrl={branding.background_image_url || ""}
+        theme={branding.theme || "apple-pro"}
+      />
       <SiteHeader branding={branding} navigation={navigation} />
       <main className="page-enter" style={{ position: "relative", zIndex: 2 }}>
         {children}

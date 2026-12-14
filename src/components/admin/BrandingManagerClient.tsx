@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Image as ImageIcon, KeyRound, Plus, Save, Trash2 } from "lucide-react";
 import type {
+  BackgroundStyle,
   BrandingSettings,
   CustomStatusDefinition,
   LayoutVariant,
@@ -10,6 +11,50 @@ import type {
   StatusTone,
 } from "@/lib/types";
 import { MediaPickerModal } from "./MediaPickerModal";
+
+const BACKGROUNDS: {
+  id: BackgroundStyle;
+  name: string;
+  desc: string;
+  tag: string;
+}[] = [
+  {
+    id: "ash",
+    name: "Drifting Ash & Titanium",
+    desc: "3-layer organic ash flakes with wind turbulence and cursor wake.",
+    tag: "Animated",
+  },
+  {
+    id: "aurora",
+    name: "Studio Aurora Light",
+    desc: "Slow-breathing volumetric studio light curtains shifting gently behind content.",
+    tag: "Ambient",
+  },
+  {
+    id: "constellation",
+    name: "Kinetic Neural Mesh",
+    desc: "Floating precision nodes connected by razor-thin cursor-reactive filaments.",
+    tag: "Interactive",
+  },
+  {
+    id: "topography",
+    name: "Contour Topography",
+    desc: "Slow-drifting architectural engineering wave contours across the canvas.",
+    tag: "Precision",
+  },
+  {
+    id: "radial-beams",
+    name: "Studio Spotlight Beams",
+    desc: "Dramatic Apple Pro overhead studio cone illumination, zero particles.",
+    tag: "Studio",
+  },
+  {
+    id: "minimal",
+    name: "Pure Clean Canvas",
+    desc: "Solid architectural canvas with zero background motion.",
+    tag: "Still",
+  },
+];
 
 const THEMES: {
   id: SiteTheme;
@@ -92,9 +137,11 @@ export function BrandingManagerClient({
     ...initialBranding,
     theme: initialBranding.theme || "apple-pro",
     layout_variant: initialBranding.layout_variant || "cinematic",
+    background_style: initialBranding.background_style || "ash",
+    background_image_url: initialBranding.background_image_url || "",
   });
   const [statuses, setStatuses] = useState<CustomStatusDefinition[]>(initialStatuses);
-  const [pickerTarget, setPickerTarget] = useState<null | "main" | "alt" | "favicon">(null);
+  const [pickerTarget, setPickerTarget] = useState<null | "main" | "alt" | "favicon" | "bg">(null);
   const [saving, setSaving] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -298,6 +345,74 @@ export function BrandingManagerClient({
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* 2B. WEBSITE BACKGROUND STYLE */}
+      <div className="surface-card" style={{ marginBottom: 22 }}>
+        <h2 className="h3" style={{ marginBottom: 6 }}>
+          Website Background
+        </h2>
+        <p style={{ margin: "0 0 18px", fontSize: 13.5, color: "var(--text-secondary)" }}>
+          Choose the animated atmosphere or architectural backdrop rendered across the public website.
+        </p>
+        <div className="grid-3" style={{ gap: 12, marginBottom: 18 }}>
+          {BACKGROUNDS.map((bg) => {
+            const active = b.background_style === bg.id;
+            return (
+              <button
+                key={bg.id}
+                type="button"
+                onClick={() => setB({ ...b, background_style: bg.id })}
+                style={{
+                  textAlign: "left",
+                  padding: 16,
+                  borderRadius: 12,
+                  background: active ? "rgba(255,255,255,0.08)" : "#08090c",
+                  border: active ? "1.5px solid #f5f5f7" : "1px solid var(--border)",
+                  cursor: "pointer",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong style={{ fontSize: 14 }}>{bg.name}</strong>
+                  <span className="tag mono">{active ? "Active" : bg.tag}</span>
+                </div>
+                <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>{bg.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="field-group">
+          <label className="field-label">Optional Custom Background Image Overlay</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              className="input mono"
+              placeholder="Leave blank for pure theme background, or pick an image"
+              value={b.background_image_url || ""}
+              onChange={(e) => setB({ ...b, background_image_url: e.target.value })}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setPickerTarget("bg")}
+            >
+              <ImageIcon size={14} />
+              Pick
+            </button>
+            {b.background_image_url && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setB({ ...b, background_image_url: "" })}
+              >
+                Clear
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -563,11 +678,12 @@ export function BrandingManagerClient({
       <MediaPickerModal
         open={pickerTarget !== null}
         onClose={() => setPickerTarget(null)}
-        defaultCategory="company_logo"
+        defaultCategory={pickerTarget === "bg" ? "background" : "company_logo"}
         onSelect={(url) => {
           if (pickerTarget === "main") setB({ ...b, main_logo_url: url });
           else if (pickerTarget === "alt") setB({ ...b, alt_logo_url: url });
           else if (pickerTarget === "favicon") setB({ ...b, favicon_url: url });
+          else if (pickerTarget === "bg") setB({ ...b, background_image_url: url });
         }}
       />
     </div>

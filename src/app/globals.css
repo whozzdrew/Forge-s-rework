@@ -1844,3 +1844,196 @@ html[data-variant="soft-glass"] .contact-studio-card {
   -webkit-backdrop-filter: blur(22px) saturate(140%);
   background: rgba(20, 22, 30, 0.56);
 }
+
+/* =========================================
+   Background Engine CSS (Aurora & Studio Beams)
+   ========================================= */
+@keyframes auroraDriftA {
+  0%, 100% {
+    transform: translate(-10%, -8%) scale(1);
+  }
+  50% {
+    transform: translate(12%, 8%) scale(1.12);
+  }
+}
+
+@keyframes auroraDriftB {
+  0%, 100% {
+    transform: translate(10%, 6%) scale(1.06);
+  }
+  50% {
+    transform: translate(-12%, -6%) scale(0.96);
+  }
+}
+
+.bg-aurora-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-aurora-blob {
+  position: absolute;
+  width: 68vw;
+  height: 68vh;
+  border-radius: 9999px;
+  filter: blur(110px);
+  opacity: 0.22;
+}
+
+.bg-aurora-a {
+  top: -18%;
+  left: -10%;
+  background: radial-gradient(circle, rgba(210, 222, 245, 0.45), transparent 70%);
+  animation: auroraDriftA 18s ease-in-out infinite;
+}
+
+.bg-aurora-b {
+  bottom: -20%;
+  right: -10%;
+  background: radial-gradient(circle, rgba(160, 178, 210, 0.35), transparent 70%);
+  animation: auroraDriftB 22s ease-in-out infinite;
+}
+
+html[data-theme="midnight-cobalt"] .bg-aurora-a {
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.5), transparent 70%);
+}
+html[data-theme="forged-ember"] .bg-aurora-a {
+  background: radial-gradient(circle, rgba(229, 107, 46, 0.45), transparent 70%);
+}
+html[data-theme="emerald-terminal"] .bg-aurora-a {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.45), transparent 70%);
+}
+html[data-theme="swiss-light"] .bg-aurora-blob {
+  opacity: 0.25;
+  background: radial-gradient(circle, rgba(148, 163, 184, 0.38), transparent 70%);
+}
+
+.bg-beams-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    conic-gradient(
+      from 180deg at 50% -12%,
+      transparent 130deg,
+      rgba(255, 255, 255, 0.08) 172deg,
+      rgba(255, 255, 255, 0.14) 180deg,
+      rgba(255, 255, 255, 0.08) 188deg,
+      transparent 230deg
+    );
+}
+
+html[data-theme="swiss-light"] .bg-beams-layer {
+  background:
+    conic-gradient(
+      from 180deg at 50% -12%,
+      transparent 130deg,
+      rgba(15, 23, 42, 0.04) 172deg,
+      rgba(15, 23, 42, 0.08) 180deg,
+      rgba(15, 23, 42, 0.04) 188deg,
+      transparent 230deg
+    );
+}
+
+/* =========================================
+   Swiss Editorial Light — Complete Override Fix
+   (Fixes scrolled navbar & Soft Glass cards!)
+   ========================================= */
+html[data-theme="swiss-light"] .site-header.scrolled .header-pill,
+html[data-theme="swiss-light"] .header-pill {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(10, 11, 14, 0.12) !important;
+  box-shadow: 0 8px 28px -14px rgba(10, 14, 24, 0.12) !important;
+  color: #0a0b0e;
+}
+
+html[data-theme="swiss-light"] .nav-link {
+  color: #4b505d;
+}
+
+html[data-theme="swiss-light"] .nav-link:hover,
+html[data-theme="swiss-light"] .nav-link.active {
+  color: #0a0b0e;
+  background: rgba(10, 11, 14, 0.06);
+}
+
+html[data-theme="swiss-light"][data-variant="soft-glass"] .showcase-shell,
+html[data-theme="swiss-light"][data-variant="soft-glass"] .cinema-frame,
+html[data-theme="swiss-light"][data-variant="soft-glass"] .spotlight-card,
+html[data-theme="swiss-light"][data-variant="soft-glass"] .surface-card,
+html[data-theme="swiss-light"][data-variant="soft-glass"] .services-detail-panel,
+html[data-theme="swiss-light"][data-variant="soft-glass"] .contact-studio-card {
+  background: rgba(255, 255, 255, 0.78) !important;
+  border-color: rgba(10, 11, 14, 0.12) !important;
+  box-shadow: 0 20px 56px -22px rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="swiss-light"] .spotlight-card::before {
+  background: radial-gradient(
+    460px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(10, 11, 14, 0.05),
+    transparent 58%
+  );
+}
+
+html[data-theme="swiss-light"] .showcase-tabs,
+html[data-theme="swiss-light"] .cinema-frame-bar,
+html[data-theme="swiss-light"] .playground-bar {
+  background: #f3f4f7;
+  border-bottom-color: rgba(10, 11, 14, 0.09);
+}
+
+html[data-theme="swiss-light"] .playground-pane + .playground-pane {
+  background: #f7f8fa;
+  border-left-color: rgba(10, 11, 14, 0.08);
+}
+
+html[data-theme="swiss-light"] .code-block {
+  background: #0f1116;
+  color: #e4e7ef;
+}
+
+html[data-theme="swiss-light"] .marquee-wrap {
+  background: #f1f2f6;
+  border-color: rgba(10, 11, 14, 0.08);
+}
+
+html[data-theme="swiss-light"] .marquee-chip,
+html[data-theme="swiss-light"] .tag,
+html[data-theme="swiss-light"] .studio-chip {
+  background: #ffffff;
+  border-color: rgba(10, 11, 14, 0.12);
+  color: #272b36;
+}
+
+html[data-theme="swiss-light"] .status-live {
+  color: #15803d;
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.28);
+}
+
+html[data-theme="swiss-light"] .status-beta {
+  color: #18181b;
+  background: rgba(10, 11, 14, 0.07);
+  border-color: rgba(10, 11, 14, 0.18);
+}
+
+html[data-theme="swiss-light"] .status-dev {
+  color: #a16207;
+  background: rgba(234, 179, 8, 0.12);
+  border-color: rgba(202, 138, 4, 0.3);
+}
+
+html[data-theme="swiss-light"] .status-soon {
+  color: #52525b;
+  background: rgba(10, 11, 14, 0.05);
+}
+
+html[data-theme="swiss-light"] .mobile-drawer {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0a0b0e;
+}

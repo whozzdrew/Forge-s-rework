@@ -22,6 +22,14 @@ export type LayoutVariant =
   | "brutalist-tech"
   | "soft-glass";
 
+export type BackgroundStyle =
+  | "ash"
+  | "aurora"
+  | "constellation"
+  | "topography"
+  | "radial-beams"
+  | "minimal";
+
 export type DownloadPlatform =
   | "windows"
   | "macos"
@@ -176,6 +184,8 @@ export interface BrandingSettings {
   secondary_color: string;
   theme?: SiteTheme;
   layout_variant?: LayoutVariant;
+  background_style?: BackgroundStyle;
+  background_image_url?: string;
   social_links: {
     github: string;
     twitter: string;
