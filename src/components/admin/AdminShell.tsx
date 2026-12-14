@@ -12,16 +12,18 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Palette,
 } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/projects", label: "Projects", icon: FolderKanban },
-  { href: "/admin/services", label: "Services", icon: Briefcase },
+  { href: "/admin/services", label: "Services & Pricing", icon: Briefcase },
+  { href: "/admin/advertising", label: "Advertise & Sponsors", icon: Megaphone },
   { href: "/admin/media", label: "Media Library", icon: ImageIcon },
   { href: "/admin/content", label: "Site Content", icon: FileText },
-  { href: "/admin/branding", label: "Branding", icon: Palette },
+  { href: "/admin/branding", label: "Themes & Branding", icon: Palette },
   { href: "/admin/contacts", label: "Inquiries", icon: Inbox },
   { href: "/admin/seo", label: "SEO & LLMs", icon: Globe },
 ];
@@ -50,9 +52,9 @@ export function AdminShell({
         <div style={{ padding: "4px 8px" }}>
           <Link href="/admin" style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <img
-              src="/api/media/forge-mark"
+              src="/api/media/forge-official-logo"
               alt="Forge"
-              style={{ width: 24, height: 24, borderRadius: 4 }}
+              style={{ height: 26, width: "auto", objectFit: "contain" }}
             />
             <div>
               <div style={{ fontWeight: 600, fontSize: 14.5, letterSpacing: "-0.02em" }}>
@@ -86,8 +88,8 @@ export function AdminShell({
                       fontSize: 11,
                       padding: "1px 6px",
                       borderRadius: 4,
-                      background: "rgba(229, 107, 46, 0.2)",
-                      color: "var(--accent)",
+                      background: "rgba(255, 255, 255, 0.14)",
+                      color: "#f5f5f7",
                     }}
                   >
                     {pendingContacts}

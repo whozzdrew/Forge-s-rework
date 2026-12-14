@@ -428,19 +428,22 @@ export function ProjectEditorClient({
               </select>
             </div>
             <div className="field-group">
-              <label className="field-label">Development Status</label>
-              <select
-                className="select"
+              <label className="field-label">Development Status (pick or type custom)</label>
+              <input
+                list="forge-status-options"
+                className="input"
                 value={status}
-                onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-              >
-                <option value="available">Available (downloads active)</option>
-                <option value="published">Published (downloads active)</option>
-                <option value="beta">Beta (downloads active)</option>
-                <option value="in_development">In Development (downloads hidden)</option>
-                <option value="coming_soon">Coming Soon (downloads hidden)</option>
-                <option value="discontinued">Discontinued (downloads hidden)</option>
-              </select>
+                onChange={(e) => setStatus(e.target.value)}
+                placeholder="available, beta, in_development, early_access..."
+              />
+              <datalist id="forge-status-options">
+                <option value="available">Available</option>
+                <option value="published">Published</option>
+                <option value="beta">Beta</option>
+                <option value="in_development">In Development</option>
+                <option value="coming_soon">Coming Soon</option>
+                <option value="discontinued">Discontinued</option>
+              </datalist>
             </div>
             <div className="field-group">
               <label className="field-label">Release Version</label>

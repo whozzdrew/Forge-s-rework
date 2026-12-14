@@ -1,10 +1,26 @@
-export type ProjectStatus =
-  | "available"
-  | "published"
-  | "beta"
-  | "in_development"
-  | "coming_soon"
-  | "discontinued";
+export type ProjectStatus = string;
+
+export type StatusTone = "live" | "beta" | "dev" | "soon" | "archived";
+
+export interface CustomStatusDefinition {
+  key: string;
+  label: string;
+  tone: StatusTone;
+  downloadable: boolean;
+}
+
+export type SiteTheme =
+  | "apple-pro"
+  | "swiss-light"
+  | "midnight-cobalt"
+  | "forged-ember"
+  | "emerald-terminal";
+
+export type LayoutVariant =
+  | "cinematic"
+  | "editorial"
+  | "brutalist-tech"
+  | "soft-glass";
 
 export type DownloadPlatform =
   | "windows"
@@ -158,6 +174,8 @@ export interface BrandingSettings {
   favicon_url: string;
   primary_color: string;
   secondary_color: string;
+  theme?: SiteTheme;
+  layout_variant?: LayoutVariant;
   social_links: {
     github: string;
     twitter: string;
@@ -165,6 +183,37 @@ export interface BrandingSettings {
     discord: string;
     youtube: string;
   };
+}
+
+export interface AdPackage {
+  id: string;
+  name: string;
+  placement: string;
+  price: string;
+  cadence: string;
+  description: string;
+  features: string[];
+  available: boolean;
+  highlighted?: boolean;
+}
+
+export interface SponsorEntry {
+  id: string;
+  name: string;
+  tagline: string;
+  logo_url: string;
+  url: string;
+  tier: string;
+  active: boolean;
+}
+
+export interface AdvertisingSettings {
+  eyebrow: string;
+  headline: string;
+  description: string;
+  audience_highlights: { label: string; value: string; detail: string }[];
+  packages: AdPackage[];
+  sponsors: SponsorEntry[];
 }
 
 export interface HomepageContent {
@@ -237,16 +286,42 @@ export interface SiteBundle {
   navigation: NavigationSettings;
   footer: FooterSettings;
   seo: SEOSettings;
+  statuses: CustomStatusDefinition[];
+  advertising: AdvertisingSettings;
 }
 
+export const DEFAULT_STATUSES: CustomStatusDefinition[] = [
+  { key: "available", label: "Available", tone: "live", downloadable: true },
+  { key: "published", label: "Published", tone: "live", downloadable: true },
+  { key: "beta", label: "Beta", tone: "beta", downloadable: true },
+  { key: "in_development", label: "In Development", tone: "dev", downloadable: false },
+  { key: "coming_soon", label: "Coming Soon", tone: "soon", downloadable: false },
+  { key: "discontinued", label: "Discontinued", tone: "archived", downloadable: false },
+];
+
 export const PROJECT_STATUS_META: Record<
-  ProjectStatus,
-  { label: string; downloadable: boolean; tone: "live" | "beta" | "dev" | "soon" | "archived" }
-> = {
-  available: { label: "Available", downloadable: true, tone: "live" },
-  published: { label: "Published", downloadable: true, tone: "live" },
-  beta: { label: "Beta", downloadable: true, tone: "beta" },
-  in_development: { label: "In Development", downloadable: false, tone: "dev" },
-  coming_soon: { label: "Coming Soon", downloadable: false, tone: "soon" },
-  discontinued: { label: "Discontinued", downloadable: false, tone: "archived" },
-};
+  string,
+  { label: string; downloadable: boolean; tone: StatusTone }
+> = Object.fromEntries(
+  DEFAULT_STATUSES.map((s) => [
+    s.key,
+    { label: s.label, downloadable: s.downloadable, tone: s.tone },
+  ])
+);
+
+export function resolveStatusMeta(
+  statusKey: string,
+  customStatuses?: CustomStatusDefinition[]
+): { label: string; downloadable: boolean; tone: StatusTone } {
+  const list = customStatuses && customStatuses.length > 0 ? customStatuses : DEFAULT_STATUSES;
+  const found = list.find(
+    (s) => s.key.toLowerCase() === (statusKey || "").toLowerCase()
+  );
+  if (found) {
+    return { label: found.label, downloadable: found.downloadable, tone: found.tone };
+  }
+  const pretty = (statusKey || "In Development")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return { label: pretty, downloadable: false, tone: "dev" };
+}

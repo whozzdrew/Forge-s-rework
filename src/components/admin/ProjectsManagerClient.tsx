@@ -3,18 +3,21 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ExternalLink, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
-import type { Project, ProjectStatus } from "@/lib/types";
+import {
+  DEFAULT_STATUSES,
+  type CustomStatusDefinition,
+  type Project,
+  type ProjectStatus,
+} from "@/lib/types";
 
-const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
-  { value: "available", label: "Available" },
-  { value: "published", label: "Published" },
-  { value: "beta", label: "Beta" },
-  { value: "in_development", label: "In Development" },
-  { value: "coming_soon", label: "Coming Soon" },
-  { value: "discontinued", label: "Discontinued" },
-];
-
-export function ProjectsManagerClient({ initialProjects }: { initialProjects: Project[] }) {
+export function ProjectsManagerClient({
+  initialProjects,
+  customStatuses = DEFAULT_STATUSES,
+}: {
+  initialProjects: Project[];
+  customStatuses?: CustomStatusDefinition[];
+}) {
+  const STATUS_OPTIONS = customStatuses.map((s) => ({ value: s.key, label: s.label }));
   const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");

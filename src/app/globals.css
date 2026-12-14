@@ -1552,3 +1552,295 @@ select {
     padding: 24px;
   }
 }
+
+/* =========================================
+   Clean Scrollbar Removal & Navbar Lighting Fix
+   ========================================= */
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+.header-pill {
+  background: rgba(16, 17, 22, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: none;
+}
+
+.site-header.scrolled .header-pill {
+  background: rgba(10, 11, 15, 0.84);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 32px -16px rgba(0, 0, 0, 0.7);
+}
+
+/* =========================================
+   5 WEBSITE THEMES (Admin-Selectable)
+   ========================================= */
+
+/* 2. Swiss Editorial Light */
+html[data-theme="swiss-light"] {
+  color-scheme: light;
+  --bg: #f8f8fa;
+  --bg-elevated: #ffffff;
+  --bg-panel: #f1f2f5;
+  --bg-panel-hover: #e7e9ef;
+  --border: rgba(10, 10, 14, 0.09);
+  --border-strong: rgba(10, 10, 14, 0.18);
+  --text: #0a0b0e;
+  --text-secondary: #4b505d;
+  --text-muted: #767c8a;
+  --titanium: #1f232b;
+  --ash: #5f6573;
+  --shadow-pro: 0 24px 70px -24px rgba(15, 20, 35, 0.14), 0 0 0 1px rgba(10, 10, 14, 0.08);
+}
+
+html[data-theme="swiss-light"] .pro-titanium-text {
+  background: linear-gradient(180deg, #090a0d 0%, #262932 65%, #5b6170 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html[data-theme="swiss-light"] .btn-primary {
+  background: #0a0b0e;
+  color: #ffffff;
+  border-color: #0a0b0e;
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="swiss-light"] .btn-secondary {
+  background: rgba(10, 10, 14, 0.04);
+  color: #0a0b0e;
+  border-color: rgba(10, 10, 14, 0.16);
+}
+
+html[data-theme="swiss-light"] .header-pill {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(10, 10, 14, 0.1);
+}
+
+html[data-theme="swiss-light"] .spotlight-card,
+html[data-theme="swiss-light"] .surface-card,
+html[data-theme="swiss-light"] .showcase-shell,
+html[data-theme="swiss-light"] .cinema-frame,
+html[data-theme="swiss-light"] .services-detail-panel,
+html[data-theme="swiss-light"] .contact-studio-card,
+html[data-theme="swiss-light"] .playground-shell {
+  background: #ffffff;
+  border-color: rgba(10, 10, 14, 0.1);
+}
+
+html[data-theme="swiss-light"] .services-rail {
+  background: #f1f2f6;
+  border-color: rgba(10, 10, 14, 0.08);
+}
+
+html[data-theme="swiss-light"] .services-rail-item.active span {
+  color: #0a0b0e !important;
+}
+
+html[data-theme="swiss-light"] .services-rail-bg {
+  background: #ffffff;
+  border-color: rgba(10, 10, 14, 0.14);
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme="swiss-light"] .site-footer {
+  background: #f1f2f5;
+  border-top-color: rgba(10, 10, 14, 0.08);
+}
+
+html[data-theme="swiss-light"] .studio-input,
+html[data-theme="swiss-light"] .input,
+html[data-theme="swiss-light"] .textarea,
+html[data-theme="swiss-light"] .select {
+  background: #ffffff;
+  color: #0a0b0e;
+  border-color: rgba(10, 10, 14, 0.16);
+}
+
+html[data-theme="swiss-light"] .studio-chip.active {
+  background: #0a0b0e;
+  color: #ffffff;
+  border-color: #0a0b0e;
+}
+
+html[data-theme="swiss-light"] .hero-spotlight {
+  background: radial-gradient(ellipse 68% 58% at 50% 40%, rgba(120, 130, 155, 0.12), transparent 72%);
+}
+
+html[data-theme="swiss-light"] .brand-logo-img,
+html[data-theme="swiss-light"] .hero-inner img[alt="Forge"] {
+  filter: invert(1) brightness(0.15) !important;
+}
+
+/* 3. Midnight Cobalt */
+html[data-theme="midnight-cobalt"] {
+  --bg: #03060f;
+  --bg-elevated: #080e1f;
+  --bg-panel: #0e162e;
+  --border: rgba(140, 175, 255, 0.13);
+  --border-strong: rgba(140, 175, 255, 0.24);
+  --titanium: #93c5fd;
+  --ash: #7b93bd;
+}
+
+html[data-theme="midnight-cobalt"] .hero-spotlight {
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 35%,
+    rgba(96, 165, 250, 0.2) 0%,
+    rgba(59, 130, 246, 0.07) 48%,
+    transparent 76%
+  );
+}
+
+html[data-theme="midnight-cobalt"] .pro-titanium-text {
+  background: linear-gradient(180deg, #ffffff 0%, #dbeafe 55%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* 4. Forged Ember */
+html[data-theme="forged-ember"] {
+  --bg: #090706;
+  --bg-elevated: #120e0c;
+  --bg-panel: #1a1411;
+  --border: rgba(245, 158, 100, 0.13);
+  --border-strong: rgba(245, 158, 100, 0.26);
+  --titanium: #f3a476;
+  --ash: #a89082;
+}
+
+html[data-theme="forged-ember"] .hero-spotlight {
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 35%,
+    rgba(235, 118, 56, 0.2) 0%,
+    rgba(194, 85, 36, 0.06) 48%,
+    transparent 76%
+  );
+}
+
+html[data-theme="forged-ember"] .pro-titanium-text {
+  background: linear-gradient(180deg, #ffffff 0%, #fde2cf 58%, #e57a44 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* 5. Emerald Precision */
+html[data-theme="emerald-terminal"] {
+  --bg: #030907;
+  --bg-elevated: #08120e;
+  --bg-panel: #0e1c17;
+  --border: rgba(52, 211, 153, 0.13);
+  --border-strong: rgba(52, 211, 153, 0.25);
+  --titanium: #6ee7b7;
+  --ash: #7ca395;
+}
+
+html[data-theme="emerald-terminal"] .hero-spotlight {
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 35%,
+    rgba(16, 185, 129, 0.18) 0%,
+    rgba(16, 185, 129, 0.05) 48%,
+    transparent 76%
+  );
+}
+
+html[data-theme="emerald-terminal"] .pro-titanium-text {
+  background: linear-gradient(180deg, #ffffff 0%, #d1fae5 58%, #34d399 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* =========================================
+   4 LAYOUT & STYLE VARIANTS (Admin-Selectable)
+   ========================================= */
+
+/* Variant 2: Swiss Architectural Editorial */
+html[data-variant="editorial"] .site-header {
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+html[data-variant="editorial"] .header-pill {
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  height: 64px;
+}
+
+html[data-variant="editorial"] .hero-inner,
+html[data-variant="editorial"] .hero-copy {
+  align-items: flex-start;
+  text-align: left;
+}
+
+html[data-variant="editorial"] .hero-actions {
+  justify-content: flex-start;
+}
+
+html[data-variant="editorial"] .btn,
+html[data-variant="editorial"] .studio-chip,
+html[data-variant="editorial"] .filter-pill {
+  border-radius: 4px;
+}
+
+html[data-variant="editorial"] .showcase-shell,
+html[data-variant="editorial"] .cinema-frame,
+html[data-variant="editorial"] .spotlight-card,
+html[data-variant="editorial"] .surface-card,
+html[data-variant="editorial"] .services-detail-panel,
+html[data-variant="editorial"] .contact-studio-card {
+  border-radius: 4px;
+}
+
+/* Variant 3: Brutalist Mono Technical */
+html[data-variant="brutalist-tech"] .h1,
+html[data-variant="brutalist-tech"] .h2,
+html[data-variant="brutalist-tech"] .h3 {
+  font-family: var(--font-mono), monospace;
+  letter-spacing: -0.04em;
+}
+
+html[data-variant="brutalist-tech"] .header-pill,
+html[data-variant="brutalist-tech"] .btn,
+html[data-variant="brutalist-tech"] .showcase-shell,
+html[data-variant="brutalist-tech"] .cinema-frame,
+html[data-variant="brutalist-tech"] .spotlight-card,
+html[data-variant="brutalist-tech"] .surface-card,
+html[data-variant="brutalist-tech"] .services-detail-panel,
+html[data-variant="brutalist-tech"] .services-rail,
+html[data-variant="brutalist-tech"] .services-rail-item,
+html[data-variant="brutalist-tech"] .services-rail-bg,
+html[data-variant="brutalist-tech"] .contact-studio-card,
+html[data-variant="brutalist-tech"] .studio-chip {
+  border-radius: 0px !important;
+}
+
+html[data-variant="brutalist-tech"] .spotlight-card,
+html[data-variant="brutalist-tech"] .cinema-frame,
+html[data-variant="brutalist-tech"] .services-detail-panel {
+  border-width: 1.5px;
+}
+
+/* Variant 4: Luminous Soft Glass */
+html[data-variant="soft-glass"] .showcase-shell,
+html[data-variant="soft-glass"] .cinema-frame,
+html[data-variant="soft-glass"] .spotlight-card,
+html[data-variant="soft-glass"] .surface-card,
+html[data-variant="soft-glass"] .services-detail-panel,
+html[data-variant="soft-glass"] .contact-studio-card {
+  border-radius: 28px;
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  background: rgba(20, 22, 30, 0.56);
+}

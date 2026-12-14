@@ -2,19 +2,22 @@ import Database from "better-sqlite3";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import type {
-  ActivityEntry,
-  BrandingSettings,
-  ContactSubmission,
-  FooterSettings,
-  HomepageContent,
-  MediaAsset,
-  NavigationSettings,
-  Project,
-  ProjectDownload,
-  SEOSettings,
-  ServiceItem,
-  SiteBundle,
+import {
+  DEFAULT_STATUSES,
+  type ActivityEntry,
+  type AdvertisingSettings,
+  type BrandingSettings,
+  type ContactSubmission,
+  type CustomStatusDefinition,
+  type FooterSettings,
+  type HomepageContent,
+  type MediaAsset,
+  type NavigationSettings,
+  type Project,
+  type ProjectDownload,
+  type SEOSettings,
+  type ServiceItem,
+  type SiteBundle,
 } from "./types";
 
 const ROOT_DIR = process.cwd();
@@ -284,6 +287,46 @@ function seedIfEmpty(db: Database.Database) {
       db.prepare(
         "UPDATE media SET filename = ?, original_name = ?, mime_type = ?, size_bytes = ? WHERE id IN ('forge-logo', 'forge-mark') AND filename IN ('forge-logo.svg', 'forge-mark.svg')"
       ).run("forge-official-logo.png", "forge-official-logo.png", "image/png", officialSize);
+
+      const hasOfficialId = db
+        .prepare("SELECT id FROM media WHERE id = 'forge-official-logo'")
+        .get();
+      if (!hasOfficialId) {
+        db.prepare(
+          "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        ).run(
+          "forge-official-logo",
+          "forge-official-logo.png",
+          "forge-official-logo.png",
+          "image/png",
+          officialSize,
+          "company_logo",
+          "Forge official 3D logo",
+          now
+        );
+      }
+    }
+  }
+
+  // Ensure forge-official-logo exists even on fresh seed
+  const officialPathCheck = path.join(STORAGE_MEDIA_DIR, "forge-official-logo.png");
+  if (fs.existsSync(officialPathCheck)) {
+    const existsOfficial = db
+      .prepare("SELECT id FROM media WHERE id = 'forge-official-logo'")
+      .get();
+    if (!existsOfficial) {
+      db.prepare(
+        "INSERT INTO media (id, filename, original_name, mime_type, size_bytes, category, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(
+        "forge-official-logo",
+        "forge-official-logo.png",
+        "forge-official-logo.png",
+        "image/png",
+        fileSizeOrZero(officialPathCheck),
+        "company_logo",
+        "Forge official 3D logo",
+        now
+      );
     }
   }
 
@@ -292,14 +335,16 @@ function seedIfEmpty(db: Database.Database) {
   if (settingsCount === 0) {
     const branding: BrandingSettings = {
       company_name: "Forge",
-      company_tagline: "Software Infrastructure, Developer Tools & Engineering Studio",
+      company_tagline: "Developer Tools, Desktop AI & Engineering Studio",
       company_description:
-        "Forge is a software engineering company building AI infrastructure, developer tools, desktop applications, and custom production systems for technical teams.",
-      main_logo_url: "/api/media/forge-logo",
-      alt_logo_url: "/api/media/forge-mark",
-      favicon_url: "/api/media/forge-mark",
-      primary_color: "#E56B2E",
-      secondary_color: "#22C58B",
+        "Forge is a software engineering company building developer tools, agentic workspaces, desktop AI applications, and custom production systems for technical teams.",
+      main_logo_url: "/api/media/forge-official-logo",
+      alt_logo_url: "/api/media/forge-official-logo",
+      favicon_url: "/api/media/forge-official-logo",
+      primary_color: "#F5F5F7",
+      secondary_color: "#30D158",
+      theme: "apple-pro",
+      layout_variant: "cinematic",
       social_links: {
         github: "https://github.com/forge-engineering",
         twitter: "https://x.com/forge_dev",
@@ -310,9 +355,9 @@ function seedIfEmpty(db: Database.Database) {
     };
 
     const homepage: HomepageContent = {
-      hero_headline: "Engineering software products, AI infrastructure, and developer tools.",
+      hero_headline: "Engineering developer tools, desktop AI, and custom software.",
       hero_description:
-        "Forge builds an interconnected ecosystem of production software—from unified AI model routing to multi-agent development environments—alongside bespoke systems for engineering-led teams.",
+        "Forge builds an interconnected ecosystem of precision software—from multi-agent development environments and native desktop AI to modern IDEs—alongside bespoke engineering for ambitious teams.",
       hero_primary_cta_label: "Explore Projects",
       hero_primary_cta_url: "/projects",
       hero_secondary_cta_label: "Development Services",
@@ -320,17 +365,17 @@ function seedIfEmpty(db: Database.Database) {
       intro_eyebrow: "About Forge",
       intro_heading: "A product-first software company with an engineering studio at its core.",
       intro_body:
-        "We design, ship, and maintain our own developer tools, AI gateways, and desktop software. That same systems discipline powers our agency practice: when we partner with clients, we bring production architecture, not agency templates.",
+        "We design, ship, and maintain our own developer tools, agentic environments, and desktop software. That same systems discipline powers our agency practice: when we partner with clients, we bring production architecture, not agency templates.",
       intro_highlights: [
         {
           label: "Own Product Ecosystem",
-          value: "4 Core Platforms",
-          detail: "AI routing infrastructure, agentic workspaces, desktop software, and developer environments.",
+          value: "3 Core Platforms",
+          detail: "Agentic development environments, native desktop AI, and low-latency code editors.",
         },
         {
           label: "Production Engineering",
           value: "Full-Stack & Systems",
-          detail: "End-to-end architecture across APIs, native desktop apps, web platforms, and AI pipelines.",
+          detail: "End-to-end architecture across native desktop apps, web platforms, and AI pipelines.",
         },
         {
           label: "Long-Term Maintainability",
@@ -341,7 +386,7 @@ function seedIfEmpty(db: Database.Database) {
       featured_eyebrow: "Product Ecosystem",
       featured_heading: "Software built by Forge.",
       featured_description:
-        "Independent tools and infrastructure designed to work cleanly on their own or together across modern software workflows.",
+        "Independent tools and workspaces designed to work cleanly on their own or together across modern software workflows.",
       capabilities_eyebrow: "What We Build",
       capabilities_heading: "Focused engineering across six core domains.",
       capabilities: [
@@ -363,7 +408,7 @@ function seedIfEmpty(db: Database.Database) {
         {
           title: "AI Infrastructure",
           description:
-            "High-availability model gateways, multi-provider routing, automatic failover, usage metering, and secure key governance.",
+            "High-availability inference pipelines, multi-provider integrations, usage metering, and secure key governance.",
         },
         {
           title: "Custom Software Solutions",
@@ -408,7 +453,7 @@ function seedIfEmpty(db: Database.Database) {
       ],
       final_cta_heading: "Explore the Forge ecosystem or build with our team.",
       final_cta_description:
-        "Try our developer infrastructure and software tools, or reach out to scope a custom engineering engagement.",
+        "Try our developer tools and desktop software, or reach out to scope a custom engineering engagement.",
       final_cta_primary_label: "Browse All Projects",
       final_cta_primary_url: "/projects",
       final_cta_secondary_label: "Start a Project",
@@ -419,6 +464,7 @@ function seedIfEmpty(db: Database.Database) {
       links: [
         { label: "Projects", href: "/projects" },
         { label: "Services", href: "/services" },
+        { label: "Advertise", href: "/advertise" },
         { label: "Contact", href: "/contact" },
       ],
       cta_label: "Start a Project",
@@ -427,22 +473,22 @@ function seedIfEmpty(db: Database.Database) {
 
     const footer: FooterSettings = {
       company_summary:
-        "Forge builds developer tools, AI infrastructure, desktop software, and bespoke web and software systems.",
+        "Forge builds developer tools, agentic environments, desktop AI software, and bespoke web and software systems.",
       contact_email: "hello@forgeapi.org",
       location: "Remote-first · Global Engineering",
       copyright: `© ${new Date().getFullYear()} Forge Software. All rights reserved.`,
     };
 
     const seo: SEOSettings = {
-      site_title: "Forge — Software Products, AI Infrastructure & Engineering Studio",
+      site_title: "Forge — Developer Tools, Desktop AI & Engineering Studio",
       title_template: "%s — Forge",
       meta_description:
-        "Forge is a software development company and technology agency building Forge API, Forge ADE, Forge Desktop AI, Forge IDE, and custom software solutions.",
-      og_image_url: "/api/media/forge-api-cover",
+        "Forge is a software development company and technology agency building Forge ADE, Forge Desktop AI, Forge IDE, and custom software solutions.",
+      og_image_url: "/api/media/forge-ade-cover",
       canonical_base_url: process.env.NEXT_PUBLIC_SITE_URL || "https://forgeapi.org",
       allow_indexing: true,
       keywords:
-        "Forge, Forge API, Forge ADE, AI infrastructure, developer tools, software development company, agentic development environment, custom software engineering",
+        "Forge, Forge ADE, Forge Desktop AI, Forge IDE, developer tools, software development company, agentic development environment, custom software engineering",
     };
 
     const insertSetting = db.prepare(
@@ -453,7 +499,158 @@ function seedIfEmpty(db: Database.Database) {
     insertSetting.run("navigation", JSON.stringify(navigation), now);
     insertSetting.run("footer", JSON.stringify(footer), now);
     insertSetting.run("seo", JSON.stringify(seo), now);
+  } else {
+    // Idempotent upgrades for existing databases
+    const bRow = db
+      .prepare("SELECT value_json FROM site_settings WHERE key = 'branding'")
+      .get() as { value_json: string } | undefined;
+    if (bRow) {
+      const b = safeJsonParse<BrandingSettings>(bRow.value_json, {} as BrandingSettings);
+      let changed = false;
+      if (b.main_logo_url === "/api/media/forge-logo" || !b.main_logo_url) {
+        b.main_logo_url = "/api/media/forge-official-logo";
+        b.alt_logo_url = "/api/media/forge-official-logo";
+        b.favicon_url = "/api/media/forge-official-logo";
+        changed = true;
+      }
+      if (!b.theme) {
+        b.theme = "apple-pro";
+        changed = true;
+      }
+      if (!b.layout_variant) {
+        b.layout_variant = "cinematic";
+        changed = true;
+      }
+      if (changed) {
+        db.prepare("UPDATE site_settings SET value_json = ?, updated_at = ? WHERE key = 'branding'").run(
+          JSON.stringify(b),
+          now
+        );
+      }
+    }
+
+    const nRow = db
+      .prepare("SELECT value_json FROM site_settings WHERE key = 'navigation'")
+      .get() as { value_json: string } | undefined;
+    if (nRow) {
+      const nav = safeJsonParse<NavigationSettings>(nRow.value_json, { links: [], cta_label: "", cta_href: "/contact" });
+      if (!nav.links?.some((l) => l.href === "/advertise")) {
+        const contactIdx = nav.links.findIndex((l) => l.href === "/contact");
+        const nextLinks = [...nav.links];
+        if (contactIdx >= 0) nextLinks.splice(contactIdx, 0, { label: "Advertise", href: "/advertise" });
+        else nextLinks.push({ label: "Advertise", href: "/advertise" });
+        nav.links = nextLinks;
+        db.prepare("UPDATE site_settings SET value_json = ?, updated_at = ? WHERE key = 'navigation'").run(
+          JSON.stringify(nav),
+          now
+        );
+      }
+    }
   }
+
+  // Ensure customizable statuses setting exists
+  const statusesRow = db
+    .prepare("SELECT key FROM site_settings WHERE key = 'statuses'")
+    .get();
+  if (!statusesRow) {
+    db.prepare("INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)").run(
+      "statuses",
+      JSON.stringify(DEFAULT_STATUSES),
+      now
+    );
+  }
+
+  // Ensure advertising & sponsors setting exists
+  const advRow = db
+    .prepare("SELECT key FROM site_settings WHERE key = 'advertising'")
+    .get();
+  if (!advRow) {
+    const defaultAdvertising: AdvertisingSettings = {
+      eyebrow: "Sponsors & Partnerships",
+      headline: "Put your developer product in front of engineers building with Forge.",
+      description:
+        "Sponsor Forge's product pages, release channels, and ecosystem directory. Clean, developer-native placements—zero intrusive banners or ad trackers.",
+      audience_highlights: [
+        {
+          label: "Audience Profile",
+          value: "Builders & Engineers",
+          detail: "Software engineers, AI founders, DevOps leads, and technical decision-makers.",
+        },
+        {
+          label: "Ad Philosophy",
+          value: "Native & Minimal",
+          detail: "Clean titanium sponsor cards that respect developer attention and load instantaneously.",
+        },
+        {
+          label: "Direct Attribution",
+          value: "Verified Clicks",
+          detail: "Direct do-follow partner links, custom UTM tracking, and transparent monthly reporting.",
+        },
+      ],
+      packages: [
+        {
+          id: "ad-homepage-premier",
+          name: "Premier Ecosystem Sponsor",
+          placement: "Homepage + Projects Directory",
+          price: "$1,200",
+          cadence: "/ month",
+          description:
+            "Top-tier brand placement across the Forge homepage and product directory with logo, tagline, and direct partner CTA.",
+          features: [
+            "Dedicated sponsor spotlight on Forge homepage",
+            "Featured partner card in /projects directory",
+            "Release notes mention across Forge ADE & Desktop AI",
+            "Direct partner link with custom UTM attribution",
+          ],
+          available: true,
+          highlighted: true,
+        },
+        {
+          id: "ad-directory-spot",
+          name: "Directory Partner Spot",
+          placement: "Projects & Downloads Pages",
+          price: "$650",
+          cadence: "/ month",
+          description:
+            "High-intent placement directly alongside Forge software downloads and technical specifications.",
+          features: [
+            "Clean partner card on /projects and product pages",
+            "Logo + concise 1-line technical pitch",
+            "No competing ad rotation in your slot",
+            "Monthly click summary report",
+          ],
+          available: true,
+          highlighted: false,
+        },
+        {
+          id: "ad-release-partner",
+          name: "Launch & Release Sponsor",
+          placement: "Release Changelog + Dedicated Feature",
+          price: "$400",
+          cadence: "/ release",
+          description:
+            "Sponsor a major Forge ADE, Forge Desktop AI, or Forge IDE release with a dedicated partner callout.",
+          features: [
+            "Featured sponsor callout in release announcement",
+            "Permanent placement in release changelog archive",
+            "Social shoutout across Forge channels",
+            "Fast 48-hour creative turnaround",
+          ],
+          available: true,
+          highlighted: false,
+        },
+      ],
+      sponsors: [],
+    };
+    db.prepare("INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)").run(
+      "advertising",
+      JSON.stringify(defaultAdvertising),
+      now
+    );
+  }
+
+  // Remove retired Forge API seed if still present on existing DB
+  db.prepare("DELETE FROM projects WHERE id = 'proj-forge-api' OR slug = 'forge-api'").run();
 
   // 4. Seed Initial Forge Projects
   const projCount = (db.prepare("SELECT COUNT(*) as c FROM projects").get() as { c: number }).c;
@@ -477,79 +674,6 @@ function seedIfEmpty(db: Database.Database) {
         ?, ?
       )
     `);
-
-    const forgeApiId = "proj-forge-api";
-    insertProject.run(
-      forgeApiId,
-      "forge-api",
-      "Forge API",
-      "One OpenAI-compatible gateway for every production AI model.",
-      "A unified AI gateway that gives engineering teams access to multiple AI model providers through a single API with intelligent routing, failover, and key governance.",
-      "Forge API is a high-availability AI router and infrastructure layer. Instead of wiring separate SDKs, billing accounts, and retry logic for every model vendor, applications point to one OpenAI-compatible endpoint and declare routing policies in configuration.",
-      "Production AI teams routinely face provider rate limits, regional latency spikes, silent outages, and fragmented key management. Switching models or adding fallback providers shouldn't require redeploying application code.",
-      "Backend engineers, AI product teams, SaaS companies, and developer platforms running multi-model inference in production.",
-      "Zero SDK lock-in, automatic failover within milliseconds, unified observability, and granular per-environment API key policies from a single control plane.",
-      "AI Infrastructure",
-      "available",
-      1,
-      1,
-      1,
-      "v2.4.0",
-      "/api/media/forge-mark",
-      "/api/media/forge-api-cover",
-      JSON.stringify(["AI Gateway", "OpenAI-Compatible", "Routing", "Failover", "Infrastructure"]),
-      JSON.stringify([
-        {
-          title: "Unified Model Access",
-          description: "Route across OpenAI, Anthropic, Google, Mistral, and open-weight providers through a single consistent request and response schema.",
-        },
-        {
-          title: "OpenAI-Compatible API",
-          description: "Drop-in replacement for existing OpenAI SDKs—change one base URL and API key without rewriting application logic.",
-        },
-        {
-          title: "Intelligent Model Routing",
-          description: "Define latency-optimized, cost-aware, or capability-based routing rules per endpoint or tenant.",
-        },
-        {
-          title: "Automatic Provider Failover",
-          description: "Detect 429 rate limits, 5xx errors, and SLA latency breaches automatically and fail over to healthy fallback targets.",
-        },
-        {
-          title: "API Key & Spend Governance",
-          description: "Issue scoped virtual keys with rate limits, model allowlists, and per-project usage controls.",
-        },
-        {
-          title: "Live Request Inspection",
-          description: "Inspect routing decisions, latency breakdown, token consumption, and fallback traces in real time.",
-        },
-      ]),
-      JSON.stringify([
-        {
-          url: "/api/media/forge-api-cover",
-          caption: "Active routing topology with automatic failover and live request inspector",
-          kind: "image",
-        },
-      ]),
-      JSON.stringify(["Cloud API", "Linux", "macOS", "Windows", "Docker"]),
-      JSON.stringify(["TypeScript", "Go", "HTTP/2", "OpenAI SDK", "REST / SSE"]),
-      "Any HTTP client or OpenAI-compatible SDK (Node.js 18+, Python 3.9+, Go 1.21+, Rust, or curl).",
-      "Compatible with official OpenAI SDKs, Vercel AI SDK, LangChain, LlamaIndex, and custom REST clients.",
-      "## v2.4.0\n- Added latency-threshold failover triggers for streaming completions.\n- Introduced per-key model allowlists and workspace audit logs.\n\n## v2.3.0\n- Added live JSON request inspector with routing decision metadata.\n- Reduced gateway proxy overhead to sub-12ms p95.",
-      JSON.stringify([
-        { type: "website", label: "Visit Forge API", url: "https://forgeapi.org", primary: true },
-        { type: "docs", label: "Read Documentation", url: "https://forgeapi.org/docs", primary: false },
-        { type: "download", label: "Download CLI & SDK", url: "#downloads", primary: false },
-      ]),
-      "Forge API — Unified AI Gateway & Model Router",
-      "Access multiple AI models through a single OpenAI-compatible API with intelligent routing, automatic failover, and API key management.",
-      "/api/media/forge-api-cover",
-      "",
-      0,
-      "Forge API, AI gateway, AI model router, OpenAI compatible API, LLM failover",
-      now,
-      now
-    );
 
     const forgeAdeId = "proj-forge-ade";
     insertProject.run(
@@ -747,7 +871,7 @@ function seedIfEmpty(db: Database.Database) {
       now
     );
 
-    // Seed sample downloads for Forge API (available) and Forge ADE (beta)
+    // Seed sample downloads for Forge ADE (beta)
     const insertDownload = db.prepare(`
       INSERT INTO project_downloads (
         id, project_id, label, version, platform, architecture, description,
@@ -755,58 +879,6 @@ function seedIfEmpty(db: Database.Database) {
         enabled, download_count, release_notes, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-
-    // Create a real downloadable quickstart script for Forge API CLI so file downloads work immediately!
-    const cliFilename = "forge-api-quickstart.sh";
-    const cliContent = `#!/usr/bin/env bash
-# Forge API CLI Quickstart (v2.4.0)
-# Official site: https://forgeapi.org
-set -euo pipefail
-
-echo "Forge API Quickstart v2.4.0"
-echo "Set FORGE_API_KEY and point your OpenAI-compatible SDK to https://api.forgeapi.org/v1"
-`;
-    fs.writeFileSync(path.join(STORAGE_DOWNLOADS_DIR, cliFilename), cliContent, "utf8");
-
-    insertDownload.run(
-      "dl-forge-api-cli",
-      forgeApiId,
-      "Forge API Quickstart Script",
-      "v2.4.0",
-      "cross-platform",
-      "universal",
-      "Shell bootstrap script for configuring Forge API environment variables and verifying connectivity.",
-      "file",
-      cliFilename,
-      "forge-api-quickstart.sh",
-      Buffer.byteLength(cliContent, "utf8"),
-      null,
-      1,
-      0,
-      "Includes v2.4.0 endpoint verification and OpenAI SDK configuration helper.",
-      now,
-      now
-    );
-
-    insertDownload.run(
-      "dl-forge-api-docs",
-      forgeApiId,
-      "Forge API Platform & SDKs",
-      "v2.4.0",
-      "cross-platform",
-      "any",
-      "Access hosted API endpoints, TypeScript/Python SDK guides, and key management.",
-      "external",
-      null,
-      null,
-      null,
-      "https://forgeapi.org",
-      1,
-      0,
-      "Official web console and SDK installation guide.",
-      now,
-      now
-    );
 
     insertDownload.run(
       "dl-forge-ade-mac",
@@ -1131,6 +1203,8 @@ export function getSiteBundle(): SiteBundle {
     navigation: map.get("navigation") as NavigationSettings,
     footer: map.get("footer") as FooterSettings,
     seo: map.get("seo") as SEOSettings,
+    statuses: (map.get("statuses") as CustomStatusDefinition[]) || DEFAULT_STATUSES,
+    advertising: map.get("advertising") as AdvertisingSettings,
   };
 }
 

@@ -3,7 +3,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { getProjects, getServices, getSiteBundle } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
 import { EcosystemShowcase } from "@/components/EcosystemShowcase";
-import { LiveApiPlayground } from "@/components/LiveApiPlayground";
+import { LiveAdeWorkspace } from "@/components/LiveAdeWorkspace";
 import {
   AnimatedHeadline,
   FloatingLogoMark,
@@ -178,23 +178,23 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* INTERACTIVE LIVE API PLAYGROUND */}
+      {/* INTERACTIVE FORGE ADE WORKSPACE */}
       <section className="section">
         <div className="container">
           <MotionReveal>
             <div style={{ maxWidth: 680, marginBottom: 42 }}>
-              <span className="eyebrow">Interactive Infrastructure</span>
+              <span className="eyebrow">Interactive Environment</span>
               <h2 className="h2 pro-titanium-text">
-                Test multi-model routing and failover live.
+                Parallel coding agents in isolated Git worktrees.
               </h2>
               <p className="lead" style={{ marginTop: 14 }}>
-                Switch policies below to simulate how Forge API routes traffic across providers with sub-12ms gateway overhead and zero client errors on 429 rate limits.
+                Switch between active agent workspaces below to preview how Forge ADE runs parallel branches, live diffs, and persistent terminals without collisions.
               </p>
             </div>
           </MotionReveal>
 
           <MotionReveal delay={0.1}>
-            <LiveApiPlayground />
+            <LiveAdeWorkspace />
           </MotionReveal>
         </div>
       </section>

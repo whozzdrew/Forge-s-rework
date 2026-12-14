@@ -57,12 +57,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const { branding } = getSiteBundle();
-  const accent = branding?.primary_color || "#E56B2E";
-  const accentSecondary = branding?.secondary_color || "#22C58B";
+  const accent = branding?.primary_color || "#F5F5F7";
+  const accentSecondary = branding?.secondary_color || "#30D158";
+  const theme = branding?.theme || "apple-pro";
+  const variant = branding?.layout_variant || "cinematic";
 
   return (
     <html
       lang="en"
+      data-theme={theme}
+      data-variant={variant}
       className={`${inter.variable} ${jetbrainsMono.variable}`}
       style={
         {

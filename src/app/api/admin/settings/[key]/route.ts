@@ -3,7 +3,15 @@ import { requireAdminApi } from "@/lib/auth";
 import { getSetting, logActivity, saveSetting } from "@/lib/db";
 import { isSafeHexColor } from "@/lib/validation";
 
-const ALLOWED_KEYS = new Set(["branding", "homepage", "navigation", "footer", "seo"]);
+const ALLOWED_KEYS = new Set([
+  "branding",
+  "homepage",
+  "navigation",
+  "footer",
+  "seo",
+  "statuses",
+  "advertising",
+]);
 
 export async function GET(
   _req: NextRequest,

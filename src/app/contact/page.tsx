@@ -136,14 +136,14 @@ export default async function ContactPage({
                     LOOKING FOR {branding.company_name.toUpperCase()} PRODUCTS?
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <Link href="/projects/forge-api" className="btn btn-secondary btn-sm">
-                      Forge API <ArrowUpRight size={13} />
-                    </Link>
                     <Link href="/projects/forge-ade" className="btn btn-secondary btn-sm">
                       Forge ADE <ArrowUpRight size={13} />
                     </Link>
-                    <Link href="/projects" className="btn btn-ghost btn-sm">
-                      All Projects
+                    <Link href="/projects/forge-desktop-ai" className="btn btn-secondary btn-sm">
+                      Forge Desktop AI <ArrowUpRight size={13} />
+                    </Link>
+                    <Link href="/projects/forge-ide" className="btn btn-secondary btn-sm">
+                      Forge IDE <ArrowUpRight size={13} />
                     </Link>
                   </div>
                 </SpotlightCard>

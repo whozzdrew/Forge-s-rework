@@ -46,10 +46,10 @@ export function SiteHeader({
                   src={branding.main_logo_url}
                   alt={branding.company_name}
                   className="brand-logo-img"
-                  style={{ height: 28, width: 28, objectFit: "contain" }}
+                  style={{ height: 28, width: "auto", objectFit: "contain" }}
                 />
               )}
-              <span style={{ fontWeight: 600, fontSize: 15.5, letterSpacing: "-0.03em" }}>
+              <span style={{ fontWeight: 600, fontSize: 16, letterSpacing: "-0.03em" }}>
                 {branding.company_name}
               </span>
             </Link>

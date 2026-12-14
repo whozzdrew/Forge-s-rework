@@ -65,7 +65,7 @@ export function AnimatedHeadline({
 export function FloatingLogoMark({
   src,
   alt = "Forge",
-  size = 56,
+  size = 76,
 }: {
   src: string;
   alt?: string;
@@ -73,35 +73,28 @@ export function FloatingLogoMark({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.85, y: 12 }}
+      initial={{ opacity: 0, scale: 0.86, y: 14 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: 0.85, ease: APPLE_EASE }}
-      whileHover={{ scale: 1.08, rotateY: 12, rotateX: -8 }}
+      whileHover={{ scale: 1.07, rotateY: 10, rotateX: -6 }}
       style={{
         position: "relative",
-        width: size + 24,
-        height: size + 24,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: 20,
-        background: "radial-gradient(circle at 50% 30%, rgba(255,255,255,0.12), rgba(14,15,19,0.85))",
-        border: "1px solid rgba(255,255,255,0.16)",
-        boxShadow:
-          "0 20px 50px -14px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.22)",
-        marginBottom: 22,
+        marginBottom: 18,
       }}
     >
       <motion.img
         src={src}
         alt={alt}
-        animate={{ y: [0, -4, 0] }}
-        transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+        animate={{ y: [0, -5, 0] }}
+        transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
         style={{
-          width: size,
           height: size,
+          width: "auto",
           objectFit: "contain",
-          filter: "drop-shadow(0 8px 18px rgba(255,255,255,0.18))",
+          filter: "drop-shadow(0 14px 28px rgba(255,255,255,0.14))",
         }}
       />
     </motion.div>

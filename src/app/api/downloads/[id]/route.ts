@@ -1,8 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, STORAGE_DOWNLOADS_DIR } from "@/lib/db";
-import { PROJECT_STATUS_META, type ProjectStatus } from "@/lib/types";
+import { getDb, getSiteBundle, STORAGE_DOWNLOADS_DIR } from "@/lib/db";
+import { resolveStatusMeta, type ProjectStatus } from "@/lib/types";
 
 export async function GET(
   _req: NextRequest,
@@ -38,8 +38,8 @@ export async function GET(
     return NextResponse.json({ error: "Download unavailable" }, { status: 404 });
   }
 
-  const statusMeta = PROJECT_STATUS_META[row.project_status];
-  if (!statusMeta || !statusMeta.downloadable) {
+  const statusMeta = resolveStatusMeta(row.project_status, getSiteBundle().statuses);
+  if (!statusMeta.downloadable) {
     return NextResponse.json(
       { error: "Downloads are not available while this project is in its current status." },
       { status: 403 }

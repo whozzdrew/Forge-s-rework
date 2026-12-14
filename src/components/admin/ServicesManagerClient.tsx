@@ -140,8 +140,31 @@ export function ServicesManagerClient({ initialServices }: { initialServices: Se
                     {s.description.length > 100 ? "..." : ""}
                   </div>
                 </td>
-                <td className="mono" style={{ fontSize: 12.5, color: "var(--accent)" }}>
-                  {s.starting_price || "—"}
+                <td>
+                  <input
+                    className="input mono"
+                    style={{ height: 34, padding: "4px 10px", fontSize: 12.5, maxWidth: 150 }}
+                    defaultValue={s.starting_price || ""}
+                    placeholder="Custom scope"
+                    aria-label={`Price for ${s.name}`}
+                    onBlur={async (e) => {
+                      const nextPrice = e.target.value.trim();
+                      if (nextPrice === (s.starting_price || "")) return;
+                      const res = await fetch(`/api/admin/services/${s.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ starting_price: nextPrice }),
+                      });
+                      const data = await res.json();
+                      if (res.ok) {
+                        setServices((prev) => prev.map((x) => (x.id === s.id ? data.service : x)));
+                        setNotice({ type: "success", text: `Updated price for ${s.name} to "${nextPrice || "unset"}".` });
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                    }}
+                  />
                 </td>
                 <td className="mono" style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
                   {s.features.length} items

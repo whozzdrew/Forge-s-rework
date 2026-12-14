@@ -9,12 +9,12 @@ export const dynamic = "force-dynamic";
 export default async function AdminBrandingPage() {
   const user = await getAdminSession();
   if (!user) redirect("/admin/login");
-  const { branding } = getSiteBundle();
+  const { branding, statuses } = getSiteBundle();
   const stats = getDashboardStats();
 
   return (
     <AdminShell userEmail={user.email} pendingContacts={stats.pendingContacts}>
-      <BrandingManagerClient initialBranding={branding} />
+      <BrandingManagerClient initialBranding={branding} initialStatuses={statuses} />
     </AdminShell>
   );
 }

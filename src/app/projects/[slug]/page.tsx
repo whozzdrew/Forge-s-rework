@@ -12,7 +12,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { getProjectBySlug, getSiteBundle } from "@/lib/db";
-import { PROJECT_STATUS_META } from "@/lib/types";
+import { resolveStatusMeta } from "@/lib/types";
 import { PublicShell } from "@/components/PublicShell";
 import { ProjectGallery } from "@/components/ProjectGallery";
 import { Reveal } from "@/components/Reveal";
@@ -78,8 +78,8 @@ export default async function ProjectDetailPage({
   const project = getProjectBySlug(slug, true);
   if (!project) notFound();
 
-  const { branding, seo } = getSiteBundle();
-  const statusMeta = PROJECT_STATUS_META[project.status] || PROJECT_STATUS_META.in_development;
+  const { branding, seo, statuses } = getSiteBundle();
+  const statusMeta = resolveStatusMeta(project.status, statuses);
   const enabledDownloads = (project.downloads || []).filter((d) => d.enabled);
   const canDownload = statusMeta.downloadable && enabledDownloads.length > 0;
 
