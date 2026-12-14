@@ -17,10 +17,10 @@ const DEFAULT_PROJECT_TYPES = [
 
 const BUDGET_OPTIONS = [
   { value: "", label: "Flexible / TBD" },
-  { value: "Under $5,000", label: "< $5K" },
-  { value: "$5,000 – $15,000", label: "$5K – $15K" },
-  { value: "$15,000 – $40,000", label: "$15K – $40K" },
-  { value: "$40,000+", label: "$40K+" },
+  { value: "Under $500", label: "< $500" },
+  { value: "$500 – $1,500", label: "$500 – $1.5K" },
+  { value: "$1,500 – $3,000", label: "$1.5K – $3K" },
+  { value: "$3,000 – $5,000", label: "$3K – $5K" },
 ];
 
 export function ContactForm({
