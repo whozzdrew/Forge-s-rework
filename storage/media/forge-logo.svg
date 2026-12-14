@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 32" fill="none">
+  <rect x="2" y="4" width="24" height="24" rx="5" fill="#14171D" stroke="#2D323E" stroke-width="1.25"/>
+  <path d="M8.5 10.5H19.5V13.6H11.8V15.8H17.6V18.8H11.8V22.5H8.5V10.5Z" fill="#F4F5F7"/>
+  <rect x="17.5" y="19.5" width="3" height="3" rx="0.6" fill="#E56B2E"/>
+  <text x="35" y="21.5" fill="#F4F5F7" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600" letter-spacing="-0.03em">Forge</text>
+</svg>
