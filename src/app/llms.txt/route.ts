@@ -68,8 +68,22 @@ export async function GET() {
   return new NextResponse(lines.join("\n"), {
     status: 200,
     headers: {
-      "Content-Type": "text/markdown; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=600",
+      "Access-Control-Allow-Origin": "*",
+      "X-Robots-Tag": "all",
+    },
+  });
+}
+
+export async function HEAD() {
+  return new NextResponse(null, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=600",
+      "Access-Control-Allow-Origin": "*",
+      "X-Robots-Tag": "all",
     },
   });
 }

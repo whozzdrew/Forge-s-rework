@@ -13,12 +13,38 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     };
   }
 
+  const publicAllow = [
+    "/",
+    "/projects",
+    "/projects/",
+    "/services",
+    "/partners",
+    "/advertise",
+    "/donate",
+    "/contact",
+    "/llms.txt",
+    "/llms-full.txt",
+  ];
+  const privateDisallow = ["/admin", "/admin/", "/api/admin/"];
+
   return {
     rules: [
       {
+        userAgent: [
+          "GPTBot",
+          "ChatGPT-User",
+          "OAI-SearchBot",
+          "ClaudeBot",
+          "PerplexityBot",
+          "Google-Extended",
+        ],
+        allow: publicAllow,
+        disallow: privateDisallow,
+      },
+      {
         userAgent: "*",
-        allow: ["/", "/projects", "/projects/", "/services", "/contact", "/llms.txt", "/llms-full.txt"],
-        disallow: ["/admin", "/admin/", "/api/admin/"],
+        allow: publicAllow,
+        disallow: privateDisallow,
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
