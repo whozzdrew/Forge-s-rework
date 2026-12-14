@@ -18,7 +18,7 @@ export function SiteHeader({
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -37,56 +37,58 @@ export function SiteHeader({
   return (
     <>
       <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
-        <div className="container header-inner">
-          <Link href="/" className="brand-link" aria-label={branding.company_name}>
-            {branding.main_logo_url ? (
-              <img
-                src={branding.main_logo_url}
-                alt={branding.company_name}
-                className="brand-logo-img"
-              />
-            ) : (
-              <span>{branding.company_name}</span>
-            )}
-          </Link>
+        <div className="container">
+          <div className="header-pill">
+            <Link href="/" className="brand-link" aria-label={branding.company_name}>
+              {branding.main_logo_url ? (
+                <img
+                  src={branding.main_logo_url}
+                  alt={branding.company_name}
+                  className="brand-logo-img"
+                />
+              ) : (
+                <span>{branding.company_name}</span>
+              )}
+            </Link>
 
-          <nav className="nav-links" aria-label="Main navigation">
-            {links.map((item) => {
-              const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
+            <nav className="nav-links" aria-label="Main navigation">
+              {links.map((item) => {
+                const active =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`nav-link ${active ? "active" : ""}`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="header-actions">
+              {navigation?.cta_label && (
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`nav-link ${active ? "active" : ""}`}
+                  href={navigation.cta_href || "/contact"}
+                  className="btn btn-primary btn-sm desktop-cta"
                 >
-                  {item.label}
+                  {navigation.cta_label}
+                  <ArrowRight size={13} className="arrow-right" />
                 </Link>
-              );
-            })}
-          </nav>
-
-          <div className="header-actions">
-            {navigation?.cta_label && (
-              <Link
-                href={navigation.cta_href || "/contact"}
-                className="btn btn-secondary btn-sm desktop-cta"
+              )}
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                onClick={() => setOpen((v) => !v)}
+                aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={open}
               >
-                {navigation.cta_label}
-                <ArrowRight size={14} className="arrow-right" />
-              </Link>
-            )}
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              onClick={() => setOpen((v) => !v)}
-              aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-              aria-expanded={open}
-            >
-              {open ? <X size={18} /> : <Menu size={18} />}
-            </button>
+                {open ? <X size={17} /> : <Menu size={17} />}
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -97,8 +99,8 @@ export function SiteHeader({
             key={item.href}
             href={item.href}
             style={{
-              padding: "10px 4px",
-              fontSize: 16,
+              padding: "10px 6px",
+              fontSize: 15,
               borderBottom: "1px solid var(--border)",
               color: pathname.startsWith(item.href) ? "var(--text)" : "var(--text-secondary)",
             }}

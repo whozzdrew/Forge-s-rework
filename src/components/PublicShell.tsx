@@ -1,4 +1,5 @@
 import { getProjects, getServices, getSiteBundle } from "@/lib/db";
+import { AshCanvas } from "./AshCanvas";
 import { ScrollProgress } from "./Reveal";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
@@ -10,9 +11,12 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <AshCanvas />
       <ScrollProgress />
       <SiteHeader branding={branding} navigation={navigation} />
-      <main className="page-enter">{children}</main>
+      <main className="page-enter" style={{ position: "relative", zIndex: 2 }}>
+        {children}
+      </main>
       <SiteFooter
         branding={branding}
         footer={footer}
