@@ -28,12 +28,14 @@ export async function GET(
   }
 
   const buffer = fs.readFileSync(filePath);
+  const etag = `"${safeName}-${buffer.length}"`;
   return new NextResponse(buffer, {
     status: 200,
     headers: {
       "Content-Type": row.mime_type || "application/octet-stream",
       "Content-Length": String(buffer.length),
-      "Cache-Control": "public, max-age=3600, must-revalidate",
+      "Cache-Control": "no-cache, must-revalidate",
+      ETag: etag,
       "X-Content-Type-Options": "nosniff",
     },
   });
