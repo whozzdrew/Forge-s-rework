@@ -1,504 +1,636 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, CheckCircle2, Clock, MapPin, Phone, ShieldCheck, Star } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowUpRight, Check, Clock, MapPin, Sparkles } from "lucide-react";
 import { DemoForgeBadge } from "@/components/demos/DemoForgeBadge";
 
-const TREATMENTS = [
+const EXPERIENCES = [
   {
-    id: "whitening",
-    name: "Laser Enamel Brightening",
-    duration: "45 min",
-    price: "$240",
-    desc: "Zero-sensitivity clinical whitening achieving up to 6 shades brighter in a single visit.",
+    id: "consultation",
+    num: "01",
+    name: "Architectural Smile Design",
+    duration: "60 MIN",
+    price: "$180",
+    tagline: "3D facial harmony mapping & bespoke ceramic preview.",
+    details:
+      "Full intraoral 3D photogrammetry, digital smile simulation rendered before any clinical step, and a private consultation with our lead prosthodontist.",
+  },
+  {
+    id: "brightening",
+    num: "02",
+    name: "Cold-Laser Enamel Brightening",
+    duration: "45 MIN",
+    price: "$290",
+    tagline: "Zero-sensitivity clinical luminance in a single session.",
+    details:
+      "Controlled-wavelength cold-light activation paired with nano-hydroxyapatite remineralization for natural, glass-like brightness.",
   },
   {
     id: "aligners",
-    name: "3D Clear Aligner Scan",
-    duration: "30 min",
-    price: "$95",
-    desc: "Digital intraoral scan with instant before/after simulation and custom alignment roadmap.",
+    num: "03",
+    name: "Invisible Aligner Architecture",
+    duration: "35 MIN",
+    price: "$120",
+    tagline: "Precision orthodontic movement planned down to 0.1mm.",
+    details:
+      "High-speed optical scan (zero putty impressions) with week-by-week 3D progression timeline and transparent all-inclusive pricing.",
   },
   {
-    id: "veneers",
-    name: "Porcelain Veneer Consult",
-    duration: "60 min",
-    price: "$150",
-    desc: "Bespoke smile architecture crafted with ultra-thin Swiss ceramic veneers.",
-  },
-  {
-    id: "wellness",
-    name: "Comprehensive Preventive Exam",
-    duration: "50 min",
-    price: "$180",
-    desc: "Ultrasonic cleaning, low-dose 3D imaging, and personalized long-term enamel plan.",
+    id: "ritual",
+    num: "04",
+    name: "Guided Biofilm Preventive Ritual",
+    duration: "50 MIN",
+    price: "$165",
+    tagline: "Swiss warm-water erythritol therapy & ultrasonic care.",
+    details:
+      "Gentle, pain-free Swiss GBT protocol with warmed water, enamel polishing, and low-dose digital diagnostics in a calm private suite.",
   },
 ];
 
-const DAYS = ["Mon 15", "Tue 16", "Wed 17", "Thu 18", "Fri 19"];
-const SLOTS = ["09:30 AM", "11:00 AM", "01:30 PM", "03:00 PM", "04:45 PM"];
+const DATES = [
+  { day: "TUE", num: "16", full: "Tue, Dec 16" },
+  { day: "WED", num: "17", full: "Wed, Dec 17" },
+  { day: "THU", num: "18", full: "Thu, Dec 18" },
+  { day: "FRI", num: "19", full: "Fri, Dec 19" },
+  { day: "SAT", num: "20", full: "Sat, Dec 20" },
+];
+
+const TIMES = ["09:30", "11:00", "13:30", "15:15", "17:00"];
 
 export default function AureliaClinicDemoPage() {
-  const [selectedTreatment, setSelectedTreatment] = useState(TREATMENTS[0]);
-  const [selectedDay, setSelectedDay] = useState(DAYS[1]);
-  const [selectedSlot, setSelectedSlot] = useState(SLOTS[1]);
-  const [patientName, setPatientName] = useState("");
-  const [patientEmail, setPatientEmail] = useState("");
-  const [booked, setBooked] = useState(false);
-
-  function handleBook(e: React.FormEvent) {
-    e.preventDefault();
-    setBooked(true);
-  }
+  const [selected, setSelected] = useState(EXPERIENCES[0]);
+  const [dateIdx, setDateIdx] = useState(1);
+  const [time, setTime] = useState("11:00");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
 
   return (
     <div
       style={{
         minHeight: "100vh",
-        background: "#F9F7F4",
-        color: "#141413",
+        background: "#F4F1EA",
+        color: "#141311",
         fontFamily: "var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif",
-        paddingBottom: 96,
+        paddingBottom: 120,
       }}
     >
-      {/* Top Bar */}
+      {/* Editorial Hairline Navigation */}
       <header
         style={{
           position: "sticky",
           top: 0,
           zIndex: 40,
-          background: "rgba(249, 247, 244, 0.88)",
-          backdropFilter: "blur(12px)",
-          borderBottom: "1px solid rgba(20, 20, 19, 0.08)",
+          background: "rgba(244, 241, 234, 0.85)",
+          backdropFilter: "blur(16px)",
+          borderBottom: "1px solid rgba(20, 19, 17, 0.1)",
         }}
       >
         <div
           style={{
-            maxWidth: 1120,
+            maxWidth: 1200,
             margin: "0 auto",
-            padding: "16px 24px",
+            padding: "18px 28px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 16,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+            <span
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 999,
-                background: "#141413",
-                color: "#F9F7F4",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 700,
-                fontSize: 13,
+                fontFamily: "Georgia, 'Times New Roman', serif",
+                fontSize: 22,
+                letterSpacing: "-0.02em",
+                fontWeight: 400,
               }}
             >
-              A
-            </div>
-            <span style={{ fontWeight: 600, fontSize: 16, letterSpacing: "-0.02em" }}>
-              Aurelia Studio
+              Aurelia
+            </span>
+            <span
+              className="mono"
+              style={{ fontSize: 10, letterSpacing: "0.18em", color: "#6E6A61", textTransform: "uppercase" }}
+            >
+              POLANCO · AUSTIN
             </span>
           </div>
 
-          <nav style={{ display: "flex", alignItems: "center", gap: 24, fontSize: 13.5 }}>
-            <a href="#treatments" style={{ color: "#4A4945", textDecoration: "none" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 28, fontSize: 13 }}>
+            <a href="#menu" style={{ color: "#4D4A43", textDecoration: "none" }}>
               Treatments
             </a>
-            <a href="#book" style={{ color: "#4A4945", textDecoration: "none" }}>
-              Book Visit
+            <a href="#reserve" style={{ color: "#4D4A43", textDecoration: "none" }}>
+              Private Booking
             </a>
             <a
-              href="#book"
+              href="#reserve"
               style={{
-                padding: "9px 18px",
-                borderRadius: 999,
-                background: "#141413",
-                color: "#F9F7F4",
-                fontWeight: 500,
+                padding: "9px 20px",
+                background: "#141311",
+                color: "#F4F1EA",
                 textDecoration: "none",
+                fontSize: 12.5,
+                letterSpacing: "0.02em",
               }}
             >
-              Reserve Appointment
+              Reserve Suite
             </a>
-          </nav>
+          </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section style={{ maxWidth: 1120, margin: "0 auto", padding: "76px 24px 60px" }}>
+      {/* Editorial Full-Bleed Split Hero */}
+      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "72px 28px 64px" }}>
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-            gap: 48,
-            alignItems: "center",
+            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gap: 56,
+            alignItems: "end",
           }}
         >
-          <div>
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+          >
             <div
+              className="mono"
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "5px 12px",
-                borderRadius: 999,
-                background: "#EFECE6",
-                fontSize: 12,
-                fontWeight: 500,
-                color: "#4A4945",
+                fontSize: 11,
+                letterSpacing: "0.16em",
+                textTransform: "uppercase",
+                color: "#7A7468",
                 marginBottom: 20,
               }}
             >
-              <Star size={12} fill="#B8863B" color="#B8863B" />
-              4.98 Patient Rating · Polanco &amp; Austin
+              ARCHITECTURAL CLINICAL STUDIO · EST. 2024
             </div>
             <h1
               style={{
-                fontSize: "clamp(2.3rem, 5vw, 3.6rem)",
-                lineHeight: 1.06,
-                letterSpacing: "-0.035em",
-                fontWeight: 600,
-                margin: "0 0 18px",
+                fontFamily: "Georgia, 'Times New Roman', serif",
+                fontSize: "clamp(2.8rem, 5.8vw, 4.7rem)",
+                fontWeight: 400,
+                lineHeight: 1.02,
+                letterSpacing: "-0.03em",
+                margin: "0 0 26px",
               }}
             >
-              Calm, architectural dentistry designed around your schedule.
+              Quiet precision,{" "}
+              <span style={{ fontStyle: "italic", color: "#5E584D" }}>reimagined</span> for modern
+              care.
             </h1>
-            <p style={{ fontSize: 16.5, lineHeight: 1.65, color: "#57554F", margin: "0 0 28px" }}>
-              Zero waiting-room friction. Book online in 30 seconds, see transparent upfront
-              pricing, and experience modern 3D restorative care.
+            <p
+              style={{
+                fontSize: 16,
+                lineHeight: 1.7,
+                color: "#524E46",
+                maxWidth: 480,
+                margin: "0 0 32px",
+              }}
+            >
+              Private acoustic suites, Swiss biofilm therapy, and 3D digital diagnostics—with
+              transparent pricing and effortless 30-second booking.
             </p>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
               <a
-                href="#book"
+                href="#reserve"
                 style={{
-                  padding: "13px 24px",
-                  borderRadius: 999,
-                  background: "#141413",
-                  color: "#F9F7F4",
-                  fontWeight: 500,
-                  fontSize: 14.5,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "14px 26px",
+                  background: "#141311",
+                  color: "#F4F1EA",
                   textDecoration: "none",
+                  fontSize: 13.5,
+                  letterSpacing: "0.02em",
                 }}
               >
-                Book Online Now
+                Book a Private Suite
+                <ArrowUpRight size={15} />
               </a>
-              <a
-                href="#treatments"
-                style={{
-                  padding: "13px 24px",
-                  borderRadius: 999,
-                  background: "transparent",
-                  color: "#141413",
-                  border: "1px solid rgba(20,20,19,0.2)",
-                  fontWeight: 500,
-                  fontSize: 14.5,
-                  textDecoration: "none",
-                }}
-              >
-                View Pricing
-              </a>
+              <span className="mono" style={{ fontSize: 11.5, color: "#7A7468" }}>
+                NEXT OPENING: TODAY 11:00 AM
+              </span>
             </div>
-          </div>
+          </motion.div>
 
-          {/* Architectural Clinic Card */}
-          <div
+          {/* Sculptural Architectural Light Composition */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.75, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
             style={{
-              background: "#FFFFFF",
-              borderRadius: 22,
-              padding: 28,
-              border: "1px solid rgba(20,20,19,0.08)",
-              boxShadow: "0 24px 60px rgba(20,20,19,0.07)",
+              position: "relative",
+              background: "#191815",
+              color: "#F4F1EA",
+              padding: 36,
+              minHeight: 380,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              overflow: "hidden",
             }}
           >
-            <div
+            {/* Architectural warm sunbeam SVG */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 400"
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                paddingBottom: 18,
-                borderBottom: "1px solid rgba(20,20,19,0.08)",
-                marginBottom: 18,
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                opacity: 0.55,
+                pointerEvents: "none",
               }}
             >
-              <div>
-                <div style={{ fontSize: 12, color: "#78756E", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                  Next Available Today
-                </div>
-                <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>11:00 AM · Suite 02</div>
-              </div>
-              <span
-                style={{
-                  padding: "5px 11px",
-                  borderRadius: 999,
-                  background: "rgba(34, 154, 86, 0.12)",
-                  color: "#1A7F45",
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
-              >
-                Open Now
+              <defs>
+                <radialGradient id="aureliaSun" cx="75%" cy="22%" r="70%">
+                  <stop offset="0%" stopColor="#E6C999" stopOpacity="0.45" />
+                  <stop offset="55%" stopColor="#A68B60" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#191815" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <rect width="400" height="400" fill="url(#aureliaSun)" />
+              <path
+                d="M 110 400 L 110 175 A 90 90 0 0 1 290 175 L 290 400"
+                fill="none"
+                stroke="rgba(244,241,234,0.16)"
+                strokeWidth="1"
+              />
+              <path
+                d="M 150 400 L 150 185 A 50 50 0 0 1 250 185 L 250 400"
+                fill="none"
+                stroke="rgba(244,241,234,0.1)"
+                strokeWidth="1"
+              />
+            </svg>
+
+            <div style={{ position: "relative", display: "flex", justifyContent: "space-between" }}>
+              <span className="mono" style={{ fontSize: 10.5, letterSpacing: "0.14em", color: "#BFB8AA" }}>
+                SUITE 02 · MASARYK
+              </span>
+              <span className="mono" style={{ fontSize: 10.5, letterSpacing: "0.14em", color: "#E6C999" }}>
+                4.98 ★ (420+ VISITS)
               </span>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 18 }}>
-              {[
-                { label: "Avg. Wait Time", val: "< 3 min" },
-                { label: "3D Digital Scans", val: "Included" },
-                { label: "Insurance", val: "Direct Claim" },
-                { label: "Evening Hours", val: "Until 7 PM" },
-              ].map((m) => (
-                <div
-                  key={m.label}
-                  style={{
-                    padding: 14,
-                    borderRadius: 12,
-                    background: "#F9F7F4",
-                    border: "1px solid rgba(20,20,19,0.06)",
-                  }}
-                >
-                  <div style={{ fontSize: 11.5, color: "#78756E" }}>{m.label}</div>
-                  <div style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{m.val}</div>
-                </div>
-              ))}
+            <div style={{ position: "relative" }}>
+              <div
+                style={{
+                  fontFamily: "Georgia, 'Times New Roman', serif",
+                  fontSize: 28,
+                  lineHeight: 1.25,
+                  fontWeight: 400,
+                  marginBottom: 20,
+                }}
+              >
+                &ldquo;Feels more like a Kyoto design gallery than a clinic.&rdquo;
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, 1fr)",
+                  gap: 16,
+                  paddingTop: 18,
+                  borderTop: "1px solid rgba(244,241,234,0.14)",
+                }}
+              >
+                {[
+                  { k: "WAIT TIME", v: "0 min" },
+                  { k: "DIAGNOSTICS", v: "3D Optical" },
+                  { k: "HOURS", v: "08:00–19:30" },
+                ].map((s) => (
+                  <div key={s.k}>
+                    <div className="mono" style={{ fontSize: 9.5, color: "#9C9588", letterSpacing: "0.1em" }}>
+                      {s.k}
+                    </div>
+                    <div style={{ fontSize: 14, marginTop: 4, fontWeight: 500 }}>{s.v}</div>
+                  </div>
+                ))}
+              </div>
             </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "#57554F" }}>
-              <ShieldCheck size={16} color="#1A7F45" />
-              Instant SMS &amp; calendar confirmation with free rescheduling.
-            </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
-      {/* Treatments + Interactive Booking */}
-      <section id="treatments" style={{ maxWidth: 1120, margin: "0 auto", padding: "36px 24px 60px" }}>
-        <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-0.025em", marginBottom: 8 }}>
-          Select a treatment to book
-        </h2>
-        <p style={{ color: "#57554F", marginBottom: 24, fontSize: 15 }}>
-          Transparent pricing—click any service below to update the live booking widget.
-        </p>
-
+      {/* Editorial Hairline Menu + Concierge Reservation */}
+      <section
+        id="menu"
+        style={{
+          maxWidth: 1200,
+          margin: "0 auto",
+          padding: "40px 28px 64px",
+          borderTop: "1px solid rgba(20,19,17,0.12)",
+        }}
+      >
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
-            gap: 14,
-            marginBottom: 42,
+            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gap: 56,
+            alignItems: "start",
           }}
         >
-          {TREATMENTS.map((tr) => {
-            const active = selectedTreatment.id === tr.id;
-            return (
-              <button
-                key={tr.id}
-                type="button"
-                onClick={() => {
-                  setSelectedTreatment(tr);
-                  setBooked(false);
-                }}
-                style={{
-                  textAlign: "left",
-                  padding: 20,
-                  borderRadius: 16,
-                  background: active ? "#141413" : "#FFFFFF",
-                  color: active ? "#F9F7F4" : "#141413",
-                  border: active ? "1.5px solid #141413" : "1px solid rgba(20,20,19,0.1)",
-                  cursor: "pointer",
-                  transition: "all 0.16s ease",
-                }}
+          {/* Left: Interactive Editorial Treatment List */}
+          <div>
+            <div className="mono" style={{ fontSize: 11, letterSpacing: "0.14em", color: "#7A7468", marginBottom: 14 }}>
+              CURATED MENU · SELECT TO RESERVE
+            </div>
+            <div style={{ borderTop: "1px solid rgba(20,19,17,0.14)" }}>
+              {EXPERIENCES.map((item) => {
+                const active = selected.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelected(item);
+                      setConfirmed(false);
+                    }}
+                    style={{
+                      width: "100%",
+                      textAlign: "left",
+                      padding: "22px 14px",
+                      background: active ? "rgba(20,19,17,0.045)" : "transparent",
+                      border: "none",
+                      borderBottom: "1px solid rgba(20,19,17,0.14)",
+                      cursor: "pointer",
+                      transition: "background 0.2s ease",
+                      color: "#141311",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+                      <div style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
+                        <span className="mono" style={{ fontSize: 11, color: "#8C8577" }}>
+                          {item.num}
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: "Georgia, 'Times New Roman', serif",
+                            fontSize: 21,
+                            fontWeight: 400,
+                          }}
+                        >
+                          {item.name}
+                        </span>
+                      </div>
+                      <span className="mono" style={{ fontSize: 14, fontWeight: 600 }}>
+                        {item.price}
+                      </span>
+                    </div>
+                    <div style={{ marginLeft: 28, marginTop: 6, fontSize: 13.5, color: "#5E5A51" }}>
+                      {item.tagline}
+                    </div>
+                    <AnimatePresence initial={false}>
+                      {active && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          style={{ overflow: "hidden", marginLeft: 28 }}
+                        >
+                          <p style={{ margin: "12px 0 6px", fontSize: 13.5, lineHeight: 1.65, color: "#3A3732" }}>
+                            {item.details}
+                          </p>
+                          <span className="mono" style={{ fontSize: 11, color: "#7A7468", display: "inline-flex", alignItems: "center", gap: 5 }}>
+                            <Clock size={11} /> {item.duration} · PRIVATE SUITE INCLUDED
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Private Concierge Booking Panel */}
+          <div
+            id="reserve"
+            style={{
+              background: "#FFFFFF",
+              padding: 36,
+              border: "1px solid rgba(20,19,17,0.1)",
+              position: "sticky",
+              top: 86,
+            }}
+          >
+            {confirmed ? (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                style={{ padding: "24px 0", textAlign: "center" }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                  <strong style={{ fontSize: 15 }}>{tr.name}</strong>
-                  <span style={{ fontWeight: 600, fontSize: 15 }}>{tr.price}</span>
-                </div>
                 <div
                   style={{
-                    fontSize: 12,
-                    opacity: 0.72,
-                    marginTop: 6,
-                    display: "inline-flex",
+                    width: 48,
+                    height: 48,
+                    borderRadius: 999,
+                    background: "#141311",
+                    color: "#F4F1EA",
+                    display: "flex",
                     alignItems: "center",
-                    gap: 4,
+                    justifyContent: "center",
+                    margin: "0 auto 18px",
                   }}
                 >
-                  <Clock size={12} /> {tr.duration}
+                  <Check size={22} />
                 </div>
-                <p style={{ fontSize: 13, opacity: 0.82, lineHeight: 1.55, margin: "10px 0 0" }}>
-                  {tr.desc}
+                <h3
+                  style={{
+                    fontFamily: "Georgia, 'Times New Roman', serif",
+                    fontSize: 26,
+                    fontWeight: 400,
+                    margin: "0 0 10px",
+                  }}
+                >
+                  Your suite is reserved.
+                </h3>
+                <p style={{ fontSize: 14.5, color: "#5E5A51", lineHeight: 1.6, margin: "0 0 24px" }}>
+                  <strong>{name || "Guest"}</strong> · {selected.name} ({selected.price})
+                  <br />
+                  {DATES[dateIdx].full} at {time} · Confirmation sent to {email || "your inbox"}.
                 </p>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Live Booking Widget */}
-        <div
-          id="book"
-          style={{
-            background: "#FFFFFF",
-            borderRadius: 22,
-            padding: 32,
-            border: "1px solid rgba(20,20,19,0.1)",
-            boxShadow: "0 20px 50px rgba(20,20,19,0.06)",
-          }}
-        >
-          {booked ? (
-            <div style={{ textAlign: "center", padding: "28px 16px" }}>
-              <CheckCircle2 size={44} color="#1A7F45" style={{ margin: "0 auto 14px" }} />
-              <h3 style={{ fontSize: 24, fontWeight: 600, margin: "0 0 8px" }}>
-                Appointment Confirmed!
-              </h3>
-              <p style={{ color: "#57554F", fontSize: 15, maxWidth: 480, margin: "0 auto 22px" }}>
-                <strong>{patientName || "Guest"}</strong>, your{" "}
-                <strong>{selectedTreatment.name}</strong> ({selectedTreatment.price}) is reserved for{" "}
-                <strong>
-                  {selectedDay} at {selectedSlot}
-                </strong>
-                .
-              </p>
-              <button
-                type="button"
-                onClick={() => setBooked(false)}
-                style={{
-                  padding: "10px 20px",
-                  borderRadius: 999,
-                  background: "#141413",
-                  color: "#fff",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: 13.5,
-                }}
-              >
-                Book Another Time
-              </button>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleBook}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-                gap: 28,
-              }}
-            >
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, marginBottom: 14 }}>
-                  <Calendar size={16} /> 1. Pick Date &amp; Time
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-                  {DAYS.map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setSelectedDay(d)}
-                      style={{
-                        padding: "8px 14px",
-                        borderRadius: 10,
-                        border: selectedDay === d ? "1.5px solid #141413" : "1px solid rgba(20,20,19,0.14)",
-                        background: selectedDay === d ? "#141413" : "#F9F7F4",
-                        color: selectedDay === d ? "#fff" : "#141413",
-                        fontSize: 13,
-                        fontWeight: 500,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {SLOTS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setSelectedSlot(s)}
-                      style={{
-                        padding: "8px 13px",
-                        borderRadius: 10,
-                        border: selectedSlot === s ? "1.5px solid #141413" : "1px solid rgba(20,20,19,0.14)",
-                        background: selectedSlot === s ? "#EFECE6" : "#fff",
-                        color: "#141413",
-                        fontSize: 12.5,
-                        fontWeight: selectedSlot === s ? 600 : 400,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ marginTop: 18, fontSize: 13, color: "#57554F", display: "flex", gap: 16, flexWrap: "wrap" }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                    <MapPin size={14} /> Masaryk 412, Studio 2
-                  </span>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                    <Phone size={14} /> +1 (512) 555-0194
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <div style={{ fontWeight: 600 }}>
-                  2. Confirm: {selectedTreatment.name} ({selectedTreatment.price})
-                </div>
-                <input
-                  required
-                  type="text"
-                  placeholder="Your full name"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  style={{
-                    padding: "11px 14px",
-                    borderRadius: 10,
-                    border: "1px solid rgba(20,20,19,0.18)",
-                    fontSize: 14,
-                    background: "#F9F7F4",
-                  }}
-                />
-                <input
-                  required
-                  type="email"
-                  placeholder="you@example.com"
-                  value={patientEmail}
-                  onChange={(e) => setPatientEmail(e.target.value)}
-                  style={{
-                    padding: "11px 14px",
-                    borderRadius: 10,
-                    border: "1px solid rgba(20,20,19,0.18)",
-                    fontSize: 14,
-                    background: "#F9F7F4",
-                  }}
-                />
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={() => setConfirmed(false)}
                   style={{
-                    marginTop: 4,
-                    padding: "13px 20px",
-                    borderRadius: 999,
-                    background: "#141413",
-                    color: "#F9F7F4",
-                    fontWeight: 600,
-                    fontSize: 14.5,
-                    border: "none",
+                    padding: "11px 22px",
+                    background: "transparent",
+                    border: "1px solid #141311",
+                    color: "#141311",
+                    fontSize: 13,
                     cursor: "pointer",
                   }}
                 >
-                  Confirm {selectedDay} · {selectedSlot}
+                  Modify Reservation
                 </button>
-              </div>
-            </form>
-          )}
+              </motion.div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setConfirmed(true);
+                }}
+                style={{ display: "flex", flexDirection: "column", gap: 22 }}
+              >
+                <div style={{ borderBottom: "1px solid rgba(20,19,17,0.1)", paddingBottom: 16 }}>
+                  <div className="mono" style={{ fontSize: 10.5, letterSpacing: "0.14em", color: "#7A7468" }}>
+                    SELECTED EXPERIENCE
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "baseline",
+                      marginTop: 6,
+                    }}
+                  >
+                    <span style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 22 }}>
+                      {selected.name}
+                    </span>
+                    <span className="mono" style={{ fontSize: 15, fontWeight: 600 }}>
+                      {selected.price}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mono" style={{ fontSize: 10.5, letterSpacing: "0.14em", color: "#7A7468", marginBottom: 10 }}>
+                    DATE
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6 }}>
+                    {DATES.map((d, i) => {
+                      const on = i === dateIdx;
+                      return (
+                        <button
+                          key={d.num}
+                          type="button"
+                          onClick={() => setDateIdx(i)}
+                          style={{
+                            padding: "10px 4px",
+                            background: on ? "#141311" : "#F4F1EA",
+                            color: on ? "#F4F1EA" : "#141311",
+                            border: "none",
+                            cursor: "pointer",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            gap: 2,
+                          }}
+                        >
+                          <span className="mono" style={{ fontSize: 9.5, opacity: 0.7 }}>{d.day}</span>
+                          <span style={{ fontSize: 15, fontWeight: 600 }}>{d.num}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mono" style={{ fontSize: 10.5, letterSpacing: "0.14em", color: "#7A7468", marginBottom: 10 }}>
+                    TIME SLOT
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {TIMES.map((t) => {
+                      const on = t === time;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setTime(t)}
+                          className="mono"
+                          style={{
+                            padding: "8px 14px",
+                            background: on ? "#141311" : "transparent",
+                            color: on ? "#F4F1EA" : "#141311",
+                            border: "1px solid rgba(20,19,17,0.2)",
+                            fontSize: 12,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {t}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <input
+                    required
+                    type="text"
+                    placeholder="Full name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    style={{
+                      padding: "12px 14px",
+                      background: "#F4F1EA",
+                      border: "1px solid rgba(20,19,17,0.14)",
+                      fontSize: 14,
+                      outline: "none",
+                    }}
+                  />
+                  <input
+                    required
+                    type="email"
+                    placeholder="Email address"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    style={{
+                      padding: "12px 14px",
+                      background: "#F4F1EA",
+                      border: "1px solid rgba(20,19,17,0.14)",
+                      fontSize: 14,
+                      outline: "none",
+                    }}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  style={{
+                    padding: "14px 20px",
+                    background: "#141311",
+                    color: "#F4F1EA",
+                    border: "none",
+                    fontSize: 13.5,
+                    letterSpacing: "0.03em",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Sparkles size={14} />
+                  Confirm {DATES[dateIdx].full} · {time}
+                </button>
+
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: 11,
+                    color: "#7A7468",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  <MapPin size={12} /> AV. PRESIDENTE MASARYK 412 · FREE RESCHEDULING
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       </section>
 
       <DemoForgeBadge
-        demoName="Aurelia Studio Clinic"
+        demoName="Aurelia Studio"
         projectType="Business Websites"
         budgetHint="$249 – $600"
       />

@@ -1,92 +1,104 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, CheckCircle2, Play, Send, Sparkles, Workflow } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowRight, Check, Cpu, Mail, Play, Send, Sparkles, Webhook } from "lucide-react";
 import { DemoForgeBadge } from "@/components/demos/DemoForgeBadge";
 
-const SAMPLES = [
+const PRESETS = [
   {
-    label: "Enterprise Lead",
-    sender: "marcus@veloxlogistics.io",
-    text: "Hi team, we process 40,000 shipping invoices a month manually in Excel. Looking for an AI extraction pipeline connected to our Postgres DB and Slack alerts. Budget around $3,500 and hoping to launch in 3 weeks.",
+    id: "enterprise",
+    tag: "Enterprise Lead",
+    from: "marcus@veloxlogistics.io",
+    subject: "Automating 40k monthly shipping invoices",
+    body: "We manually enter 40,000 PDF shipping invoices a month into Postgres. Looking for an AI extraction pipeline with Slack anomaly alerts. Budget ~$3,500, target launch in 3 weeks.",
   },
   {
-    label: "Urgent Support Ticket",
-    sender: "elena@brightpay.co",
-    text: "Our Stripe webhook started returning 502 errors after our deploy 10 minutes ago. Checkout confirmations are delayed for customers—can someone check ASAP?",
+    id: "incident",
+    tag: "P1 Incident",
+    from: "elena@brightpay.co",
+    subject: "URGENT: Stripe webhook 502s after deploy",
+    body: "Checkout confirmation webhooks started returning 502 errors 8 minutes ago. Customers are seeing delayed receipts—can engineering check ASAP?",
   },
   {
-    label: "Partnership Pitch",
-    sender: "devrel@cloudscale.dev",
-    text: "Love what you're building! We'd like to sponsor your developer directory for Q1 and co-author a technical guide with our engineering team.",
+    id: "partner",
+    tag: "Sponsorship",
+    from: "devrel@cloudscale.dev",
+    subject: "Q1 Developer Ecosystem Sponsorship",
+    body: "Love your engineering work. We want to book the Premier Sponsor placement for Q1 and co-publish a benchmark post with your team.",
   },
 ];
 
-function analyzeMessage(text: string, sender: string) {
+function evaluate(text: string, from: string) {
   const lower = text.toLowerCase();
-  const isUrgent = /asap|urgent|502|error|down|broken|delayed/.test(lower);
-  const isLead = /budget|launch|build|pipeline|website|app|\$\d/.test(lower);
-  const isPartner = /sponsor|partner|co-author/.test(lower);
+  const urgent = /urgent|asap|502|error|down|broken|delayed/.test(lower);
+  const lead = /budget|launch|pipeline|postgres|build|website|app|\$\d/.test(lower);
+  const intent = urgent ? "incident_p1" : lead ? "high_intent_lead" : "partnership";
+  const route = urgent
+    ? "PagerDuty + #ops-incidents"
+    : lead
+      ? "HubSpot Deal + #sales-hq"
+      : "#partnerships";
+  const budget = text.match(/\$[\d,]+/)?.[0] || (lead ? "Unstated" : "N/A");
 
-  const intent = isUrgent
-    ? "incident_support"
-    : isLead
-      ? "qualified_sales_lead"
-      : isPartner
-        ? "partnership_inquiry"
-        : "general_inquiry";
-
-  const priority = isUrgent ? "P1 · CRITICAL" : isLead ? "HIGH · REVENUE" : "NORMAL";
-  const route = isUrgent
-    ? "#ops-incidents + PagerDuty"
-    : isLead
-      ? "HubSpot Deal + #sales-alerts"
-      : "#partnerships-inbox";
-
-  const budgetMatch = text.match(/\$[\d,]+/);
-  const extracted = {
-    sender,
+  const json = {
     intent,
-    priority,
-    confidence: 0.97,
-    detected_budget: budgetMatch ? budgetMatch[0] : isLead ? "Not specified" : "N/A",
-    auto_route: route,
+    confidence: 0.98,
+    priority: urgent ? "CRITICAL" : lead ? "HIGH" : "NORMAL",
+    sender: from,
+    budget_signal: budget,
+    routed_to: route,
+    latency_ms: 138,
   };
 
-  const draft = isUrgent
-    ? `Hi,\n\nWe received your P1 alert regarding the webhook 502 errors and immediately paged our on-call engineer. We're inspecting the edge logs now and will send a root-cause update within 15 minutes.`
-    : isLead
-      ? `Hi,\n\nThanks for reaching out! Automating invoice extraction into Postgres + Slack fits our AI Integration stack directly. Let's schedule a 15-minute architecture call to lock in the schema and 3-week sprint plan.`
-      : `Hi,\n\nThanks for getting in touch about partnering with us! I've routed your note to our partnerships lead and we'll follow up today with open Q1 slots.`;
+  const reply = urgent
+    ? "Hi Elena — our automated triage flagged this as P1 and paged on-call immediately. We're inspecting the webhook edge logs right now and will send a root-cause update within 15 minutes."
+    : lead
+      ? "Hi Marcus — automating 40k PDF invoices into Postgres + Slack fits our AI pipeline stack cleanly. Let's lock in a 15-minute architecture call tomorrow to finalize the schema and 3-week sprint."
+      : "Hi — thanks for reaching out about Q1 sponsorship! I've routed this to our partnerships lead with our open slot calendar and we'll follow up today.";
 
-  return { extracted, draft, route, priority };
+  return { json, reply, route };
 }
 
-export default function VektorAiDemoPage() {
-  const [sender, setSender] = useState(SAMPLES[0].sender);
-  const [inputText, setInputText] = useState(SAMPLES[0].text);
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState(() => analyzeMessage(SAMPLES[0].text, SAMPLES[0].sender));
+const STAGES = [
+  { id: 0, label: "Inbound Webhook", sub: "Resend / SMTP", icon: Mail },
+  { id: 1, label: "Intent Classifier", sub: "Zero-shot LLM", icon: Cpu },
+  { id: 2, label: "JSON Extractor", sub: "Strict Zod Schema", icon: Sparkles },
+  { id: 3, label: "CRM / Slack Router", sub: "Signed Dispatch", icon: Webhook },
+];
 
-  function runPipeline(nextText = inputText, nextSender = sender) {
+export default function VektorAiDemoPage() {
+  const [from, setFrom] = useState(PRESETS[0].from);
+  const [body, setBody] = useState(PRESETS[0].body);
+  const [activeStep, setActiveStep] = useState<number>(3);
+  const [running, setRunning] = useState(false);
+  const [sentReply, setSentReply] = useState(false);
+  const [out, setOut] = useState(() => evaluate(PRESETS[0].body, PRESETS[0].from));
+
+  function executePipeline(nextBody = body, nextFrom = from) {
     setRunning(true);
+    setSentReply(false);
+    setActiveStep(0);
+    setTimeout(() => setActiveStep(1), 180);
+    setTimeout(() => setActiveStep(2), 380);
     setTimeout(() => {
-      setResult(analyzeMessage(nextText, nextSender));
+      setOut(evaluate(nextBody, nextFrom));
+      setActiveStep(3);
       setRunning(false);
-    }, 320);
+    }, 620);
   }
 
   return (
     <div
       style={{
         minHeight: "100vh",
-        background: "#050908",
-        color: "#F2F7F5",
+        background: "#060709",
+        color: "#F4F4F6",
         fontFamily: "var(--font-sans), -apple-system, sans-serif",
-        padding: "32px 20px 104px",
+        padding: "32px 24px 116px",
       }}
     >
-      <div style={{ maxWidth: 1080, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
+      <div style={{ maxWidth: 1140, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24 }}>
         {/* Header */}
         <div
           style={{
@@ -94,162 +106,212 @@ export default function VektorAiDemoPage() {
             justifyContent: "space-between",
             alignItems: "center",
             flexWrap: "wrap",
-            gap: 14,
-            paddingBottom: 18,
-            borderBottom: "1px solid rgba(52, 211, 153, 0.14)",
+            gap: 16,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: "rgba(16, 185, 129, 0.16)",
-                border: "1px solid rgba(52, 211, 153, 0.35)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#34D399",
-              }}
-            >
-              <Workflow size={18} />
+          <div>
+            <div className="mono" style={{ fontSize: 11, color: "#F59E0B", letterSpacing: "0.14em" }}>
+              VEKTOR RUNTIME · AUTONOMOUS TRIAGE GRAPH
             </div>
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 16.5 }}>Vektor AI Ops — Live Triage Pipeline</div>
-              <div className="mono" style={{ fontSize: 11.5, color: "#6EE7B7" }}>
-                CLASSIFY → EXTRACT JSON → ROUTE TO CRM/SLACK → DRAFT REPLY
-              </div>
-            </div>
+            <h1 style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-0.025em", margin: "4px 0 0" }}>
+              Live AI Extraction &amp; Routing Pipeline
+            </h1>
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {SAMPLES.map((s) => (
+            {PRESETS.map((p) => (
               <button
-                key={s.label}
+                key={p.id}
                 type="button"
                 onClick={() => {
-                  setSender(s.sender);
-                  setInputText(s.text);
-                  runPipeline(s.text, s.sender);
+                  setFrom(p.from);
+                  setBody(p.body);
+                  executePipeline(p.body, p.from);
                 }}
                 style={{
-                  padding: "7px 13px",
+                  padding: "7px 14px",
                   borderRadius: 999,
-                  background: "rgba(52, 211, 153, 0.08)",
-                  border: "1px solid rgba(52, 211, 153, 0.25)",
-                  color: "#D1FAE5",
+                  background: "rgba(255,255,255,0.04)",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  color: "#E4E4E7",
                   fontSize: 12.5,
                   cursor: "pointer",
                 }}
               >
-                Try: {s.label}
+                {p.tag}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Two Column Interactive Workbench */}
+        {/* Visual Animated Node Graph */}
+        <div
+          style={{
+            padding: "22px 20px",
+            borderRadius: 16,
+            background: "linear-gradient(180deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0.01) 100%)",
+            border: "1px solid rgba(255,255,255,0.08)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)",
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+            gap: 12,
+          }}
+        >
+          {STAGES.map((stage) => {
+            const Icon = stage.icon;
+            const reached = activeStep >= stage.id;
+            const current = running && activeStep === stage.id;
+            return (
+              <motion.div
+                key={stage.id}
+                animate={{
+                  borderColor: current
+                    ? "rgba(245, 158, 11, 0.85)"
+                    : reached
+                      ? "rgba(48, 209, 88, 0.35)"
+                      : "rgba(255,255,255,0.08)",
+                  backgroundColor: current
+                    ? "rgba(245, 158, 11, 0.1)"
+                    : reached
+                      ? "rgba(48, 209, 88, 0.04)"
+                      : "rgba(255,255,255,0.02)",
+                }}
+                style={{
+                  padding: 16,
+                  borderRadius: 12,
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                }}
+              >
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 9,
+                    background: current
+                      ? "rgba(245, 158, 11, 0.2)"
+                      : reached
+                        ? "rgba(48, 209, 88, 0.15)"
+                        : "rgba(255,255,255,0.05)",
+                    color: current ? "#FBBF24" : reached ? "#30D158" : "#71717A",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon size={16} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{stage.label}</div>
+                  <div className="mono" style={{ fontSize: 11, color: "#8E94A4" }}>
+                    {stage.sub}
+                  </div>
+                </div>
+                {stage.id < 3 && <ArrowRight size={14} color="#52525B" />}
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {/* Split IDE-Style Inspector */}
         <div
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
             gap: 18,
-            alignItems: "start",
+            alignItems: "stretch",
           }}
         >
-          {/* Input Pane */}
+          {/* Left: Trigger Input */}
           <div
             style={{
               padding: 22,
               borderRadius: 16,
-              background: "rgba(255,255,255,0.03)",
-              border: "1px solid rgba(255,255,255,0.09)",
+              background: "#0A0B0F",
+              border: "1px solid rgba(255,255,255,0.08)",
               display: "flex",
               flexDirection: "column",
               gap: 12,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
-              <Send size={15} color="#34D399" /> Incoming Customer Email / Ticket
+            <div className="mono" style={{ fontSize: 11, color: "#8E94A4", letterSpacing: "0.08em" }}>
+              01 · INBOUND PAYLOAD
             </div>
             <input
               type="text"
-              value={sender}
-              onChange={(e) => setSender(e.target.value)}
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
               style={{
-                padding: "10px 12px",
-                borderRadius: 10,
-                background: "rgba(0,0,0,0.4)",
+                padding: "10px 13px",
+                borderRadius: 9,
+                background: "#050608",
                 border: "1px solid rgba(255,255,255,0.1)",
-                color: "#F2F7F5",
-                fontSize: 13.5,
+                color: "#F4F4F6",
+                fontSize: 13,
+                outline: "none",
               }}
             />
             <textarea
               rows={7}
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
               style={{
                 padding: "12px 14px",
-                borderRadius: 10,
-                background: "rgba(0,0,0,0.4)",
+                borderRadius: 9,
+                background: "#050608",
                 border: "1px solid rgba(255,255,255,0.1)",
-                color: "#F2F7F5",
+                color: "#E4E4E7",
                 fontSize: 14,
-                lineHeight: 1.6,
+                lineHeight: 1.65,
                 resize: "vertical",
                 fontFamily: "inherit",
+                outline: "none",
               }}
             />
             <button
               type="button"
-              onClick={() => runPipeline()}
+              onClick={() => executePipeline()}
               disabled={running}
               style={{
+                marginTop: "auto",
+                padding: "12px 18px",
+                borderRadius: 10,
+                background: "#F4F4F6",
+                color: "#060709",
+                border: "none",
+                fontWeight: 600,
+                fontSize: 13.5,
+                cursor: "pointer",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 8,
-                padding: "12px 18px",
-                borderRadius: 10,
-                background: "#34D399",
-                color: "#052E1F",
-                fontWeight: 600,
-                fontSize: 14,
-                border: "none",
-                cursor: "pointer",
               }}
             >
-              <Play size={14} />
-              {running ? "Running AI Pipeline..." : "Run AI Extraction & Routing"}
+              <Play size={13} fill="#060709" />
+              {running ? "Executing Pipeline..." : "Execute AI Graph"}
             </button>
           </div>
 
-          {/* Output Pane */}
+          {/* Right: Live JSON + Auto-Drafted Action */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div
               style={{
                 padding: 20,
                 borderRadius: 16,
-                background: "rgba(16, 185, 129, 0.06)",
-                border: "1px solid rgba(52, 211, 153, 0.25)",
+                background: "#0A0B0F",
+                border: "1px solid rgba(255,255,255,0.08)",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: 12,
-                }}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600, fontSize: 14 }}>
-                  <Sparkles size={15} color="#34D399" /> Structured JSON Output
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
+                <span className="mono" style={{ fontSize: 11, color: "#8E94A4", letterSpacing: "0.08em" }}>
+                  02 · STRUCTURED EXTRACTION
                 </span>
-                <span className="mono" style={{ fontSize: 11.5, color: "#34D399" }}>
-                  <CheckCircle2 size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                  {result.priority}
+                <span className="mono" style={{ fontSize: 11, color: "#30D158" }}>
+                  138ms · 98% CONFIDENCE
                 </span>
               </div>
               <pre
@@ -258,14 +320,15 @@ export default function VektorAiDemoPage() {
                   margin: 0,
                   padding: 14,
                   borderRadius: 10,
-                  background: "rgba(0,0,0,0.5)",
+                  background: "#050608",
+                  border: "1px solid rgba(255,255,255,0.06)",
                   fontSize: 12.5,
-                  lineHeight: 1.6,
-                  color: "#A7F3D0",
+                  lineHeight: 1.65,
+                  color: "#FDE68A",
                   overflowX: "auto",
                 }}
               >
-                {JSON.stringify(result.extracted, null, 2)}
+                {JSON.stringify(out.json, null, 2)}
               </pre>
             </div>
 
@@ -273,32 +336,49 @@ export default function VektorAiDemoPage() {
               style={{
                 padding: 20,
                 borderRadius: 16,
-                background: "rgba(255,255,255,0.03)",
-                border: "1px solid rgba(255,255,255,0.09)",
+                background: "#0A0B0F",
+                border: "1px solid rgba(255,255,255,0.08)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 14, marginBottom: 10 }}>
-                <Bot size={15} color="#34D399" /> Auto-Drafted Reply (Routed to {result.route})
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className="mono" style={{ fontSize: 11, color: "#8E94A4", letterSpacing: "0.08em" }}>
+                  03 · DISPATCHED TO {out.route.toUpperCase()}
+                </span>
               </div>
-              <pre
+              <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, color: "#D4D4D8" }}>
+                {out.reply}
+              </p>
+              <button
+                type="button"
+                onClick={() => setSentReply(true)}
                 style={{
-                  margin: 0,
-                  whiteSpace: "pre-wrap",
-                  fontFamily: "inherit",
-                  fontSize: 13.5,
-                  lineHeight: 1.65,
-                  color: "#D1D5DB",
+                  alignSelf: "flex-start",
+                  padding: "8px 15px",
+                  borderRadius: 8,
+                  background: sentReply ? "rgba(48, 209, 88, 0.16)" : "rgba(255,255,255,0.07)",
+                  border: sentReply ? "1px solid rgba(48, 209, 88, 0.5)" : "1px solid rgba(255,255,255,0.12)",
+                  color: sentReply ? "#30D158" : "#F4F4F6",
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
                 }}
               >
-                {result.draft}
-              </pre>
+                {sentReply ? <Check size={13} /> : <Send size={13} />}
+                {sentReply ? "Approved & Sent" : "Approve & Dispatch Reply"}
+              </button>
             </div>
           </div>
         </div>
       </div>
 
       <DemoForgeBadge
-        demoName="Vektor AI Ops Pipeline"
+        demoName="Vektor AI Pipeline"
         projectType="AI Integrations"
         budgetHint="$499 – $2,500"
       />
