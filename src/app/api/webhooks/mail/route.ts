@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
   let messageIdHeader = "";
   let inReplyTo = "";
   let providerId = "";
+  let fetchError = "";
 
   // Case 1: Resend `email.received` webhook event
   if (payload?.type === "email.received" && payload?.data) {
@@ -71,8 +72,9 @@ export async function POST(req: NextRequest) {
 
     // Resend's webhook payload contains metadata; fetch full text/html body via Resend Receiving API
     if (providerId) {
-      const full = await fetchResendReceivedEmail(providerId);
-      if (full) {
+      const fetched = await fetchResendReceivedEmail(providerId);
+      if (fetched.ok && fetched.data) {
+        const full = fetched.data;
         bodyText = String(full.text || "");
         bodyHtml = String(full.html || "");
         if (!fromRaw && full.from) fromRaw = full.from;
@@ -83,6 +85,8 @@ export async function POST(req: NextRequest) {
             full.headers["in-reply-to"] || full.headers["In-Reply-To"] || "";
           if (replyHeader) inReplyTo = String(replyHeader);
         }
+      } else if (fetched.error) {
+        fetchError = fetched.error;
       }
     }
   } else {
@@ -135,7 +139,7 @@ export async function POST(req: NextRequest) {
     in_reply_to: inReplyTo,
     provider_id: providerId,
     delivery_status: "received",
-    error_message: "",
+    error_message: fetchError,
   });
 
   await logActivity("received_email", "mail", `${subject} ← ${parsedFrom.email}`, "webhook");

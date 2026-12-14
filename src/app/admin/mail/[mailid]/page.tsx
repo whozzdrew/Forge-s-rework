@@ -8,11 +8,16 @@ import {
   getMailMessageById,
   getMailThread,
   updateMailMessage,
+  updateMailMessageContent,
 } from "@/lib/db";
 import {
+  fetchResendReceivedEmail,
   isMailSendConfigured,
   MAILBOX_ADDRESS,
   MAILBOX_NAME,
+  makeSnippet,
+  sanitizeMailHtml,
+  stripHtml,
 } from "@/lib/mail";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +34,38 @@ export default async function AdminMailDetailPage({
   let message = await getMailMessageById(mailid);
   if (!message) {
     notFound();
+  }
+
+  // Auto-fetch missing body from Resend Receiving API if webhook arrived before key/indexing was ready
+  if (
+    message.direction === "inbound" &&
+    !message.body_text.trim() &&
+    !message.body_html.trim() &&
+    message.provider_id &&
+    message.provider_id !== "webhook" &&
+    message.provider_id !== "system-seed"
+  ) {
+    const fetched = await fetchResendReceivedEmail(message.provider_id);
+    if (fetched.ok && fetched.data) {
+      const safeHtml = sanitizeMailHtml(String(fetched.data.html || ""));
+      const finalText = String(fetched.data.text || "").trim() || stripHtml(safeHtml);
+      const snippet = makeSnippet(finalText, safeHtml);
+      message =
+        (await updateMailMessageContent(message.id, {
+          body_text: finalText,
+          body_html: safeHtml,
+          snippet,
+          error_message: "",
+        })) || message;
+    } else if (fetched.error) {
+      message =
+        (await updateMailMessageContent(message.id, {
+          body_text: "",
+          body_html: "",
+          snippet: message.snippet,
+          error_message: fetched.error,
+        })) || message;
+    }
   }
 
   if (!message.is_read) {

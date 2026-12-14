@@ -157,42 +157,78 @@ export async function sendViaResend(input: SendMailInput): Promise<SendMailResul
   }
 }
 
-export async function fetchResendReceivedEmail(emailId: string): Promise<{
+export interface ResendReceivedEmailData {
   from?: string;
   to?: string[];
   cc?: string[];
   subject?: string;
-  text?: string;
-  html?: string;
+  text?: string | null;
+  html?: string | null;
   message_id?: string;
   headers?: Record<string, string>;
-} | null> {
-  const apiKey = (process.env.RESEND_API_KEY || "").trim();
-  if (!apiKey || !emailId) return null;
+}
 
-  try {
-    const res = await fetch(
-      `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-        },
-      }
-    );
-    if (!res.ok) return null;
-    return (await res.json()) as {
-      from?: string;
-      to?: string[];
-      cc?: string[];
-      subject?: string;
-      text?: string;
-      html?: string;
-      message_id?: string;
-      headers?: Record<string, string>;
+export async function fetchResendReceivedEmail(emailId: string): Promise<{
+  ok: boolean;
+  data?: ResendReceivedEmailData;
+  error?: string;
+}> {
+  const apiKey = (process.env.RESEND_API_KEY || "").trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: "RESEND_API_KEY is not set in Vercel Environment Variables.",
     };
-  } catch {
-    return null;
   }
+  if (!emailId || emailId === "webhook" || emailId === "system-seed") {
+    return { ok: false, error: "No Resend email ID available for this message." };
+  }
+
+  let lastError = "Could not fetch email body from Resend.";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(
+        `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+          },
+          cache: "no-store",
+        }
+      );
+      if (res.ok) {
+        const json = (await res.json()) as ResendReceivedEmailData & {
+          data?: ResendReceivedEmailData;
+        };
+        return { ok: true, data: json.data || json };
+      }
+
+      const errBody = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        name?: string;
+        error?: string;
+      };
+      const detail = errBody.message || errBody.error || `HTTP ${res.status}`;
+      lastError =
+        res.status === 401 || res.status === 403
+          ? `Resend API ${res.status} (${detail}). Make sure your RESEND_API_KEY in Vercel has "Full access" permission (not "Sending access" only).`
+          : `Resend API ${res.status}: ${detail}`;
+
+      // Retry once if Resend hasn't finished indexing the received email yet
+      if ((res.status === 404 || res.status >= 500) && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 700));
+        continue;
+      }
+      return { ok: false, error: lastError };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Network error fetching received email";
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 500));
+        continue;
+      }
+    }
+  }
+  return { ok: false, error: lastError };
 }
 
 function timingSafeStrEqual(a: string, b: string): boolean {

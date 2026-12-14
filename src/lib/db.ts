@@ -1641,6 +1641,36 @@ export async function updateMailMessage(
   };
 }
 
+export async function updateMailMessageContent(
+  id: string,
+  content: {
+    body_text: string;
+    body_html: string;
+    snippet: string;
+    error_message?: string;
+  }
+): Promise<MailMessage | null> {
+  await ensureDb();
+  const existing = await getMailMessageById(id);
+  if (!existing) return null;
+  const now = new Date().toISOString();
+  const errMsg = content.error_message ?? "";
+
+  await execute(
+    "UPDATE mail_messages SET body_text = ?, body_html = ?, snippet = ?, error_message = ?, updated_at = ? WHERE id = ?",
+    [content.body_text, content.body_html, content.snippet, errMsg, now, id]
+  );
+
+  return {
+    ...existing,
+    body_text: content.body_text,
+    body_html: content.body_html,
+    snippet: content.snippet,
+    error_message: errMsg,
+    updated_at: now,
+  };
+}
+
 export async function deleteMailMessage(id: string): Promise<boolean> {
   await ensureDb();
   const existing = await getMailMessageById(id);

@@ -332,14 +332,17 @@ export function AdminMailDetailClient({
                 {item.body_html ? (
                   <div
                     style={{
+                      background: "#ffffff",
+                      color: "#111113",
+                      borderRadius: 10,
+                      padding: 20,
                       fontSize: 14.5,
-                      lineHeight: 1.7,
-                      color: "var(--text-primary)",
+                      lineHeight: 1.65,
                       overflowX: "auto",
                     }}
                     dangerouslySetInnerHTML={{ __html: item.body_html }}
                   />
-                ) : (
+                ) : item.body_text ? (
                   <pre
                     style={{
                       margin: 0,
@@ -353,6 +356,24 @@ export function AdminMailDetailClient({
                   >
                     {item.body_text}
                   </pre>
+                ) : (
+                  <div
+                    style={{
+                      padding: 16,
+                      borderRadius: 10,
+                      background: "rgba(255, 180, 60, 0.08)",
+                      border: "1px solid rgba(255, 180, 60, 0.3)",
+                      color: "#FFB43C",
+                      fontSize: 13.5,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <strong>Email body could not be loaded yet.</strong>
+                    <div style={{ marginTop: 6, color: "var(--text-secondary)" }}>
+                      {item.error_message ||
+                        "Resend's webhook only sends metadata — Forge fetches the full email body using RESEND_API_KEY. Make sure your RESEND_API_KEY in Vercel has \"Full access\" permission (not \"Sending access\" only), then refresh this page."}
+                    </div>
+                  </div>
                 )}
               </div>
             </article>
