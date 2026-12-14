@@ -34,7 +34,12 @@ export async function generateMetadata(): Promise<Metadata> {
     robots: seo.allow_indexing
       ? { index: true, follow: true }
       : { index: false, follow: false },
-    icons: branding.favicon_url ? { icon: branding.favicon_url } : undefined,
+    icons:
+      branding.favicon_url &&
+      !branding.favicon_url.includes("forge-official-logo") &&
+      !branding.favicon_url.includes("forge-mark")
+        ? { icon: branding.favicon_url }
+        : undefined,
     openGraph: {
       type: "website",
       siteName: branding.company_name,

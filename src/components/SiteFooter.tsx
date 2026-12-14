@@ -105,6 +105,9 @@ export function SiteFooter({
                 <Link href="/advertise">Advertise</Link>
               </li>
               <li>
+                <Link href="/donate">Donate</Link>
+              </li>
+              <li>
                 <Link href="/contact">Contact</Link>
               </li>
               <li>
