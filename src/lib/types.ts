@@ -320,6 +320,47 @@ export interface SiteBundle {
   partners: PartnersSettings;
 }
 
+export type MailFolder = "inbox" | "sent" | "drafts" | "archive" | "trash";
+export type MailDirection = "inbound" | "outbound";
+export type MailDeliveryStatus = "received" | "sent" | "queued" | "failed" | "draft";
+
+export interface MailMessage {
+  id: string;
+  mailbox: string;
+  folder: MailFolder;
+  direction: MailDirection;
+  from_email: string;
+  from_name: string;
+  to_email: string;
+  cc: string;
+  bcc: string;
+  reply_to: string;
+  subject: string;
+  body_text: string;
+  body_html: string;
+  snippet: string;
+  is_read: boolean;
+  is_starred: boolean;
+  thread_id: string;
+  message_id_header: string;
+  in_reply_to: string;
+  provider_id: string;
+  delivery_status: MailDeliveryStatus;
+  error_message: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MailCounts {
+  inbox: number;
+  unread: number;
+  starred: number;
+  sent: number;
+  drafts: number;
+  archive: number;
+  trash: number;
+}
+
 export const DEFAULT_STATUSES: CustomStatusDefinition[] = [
   { key: "available", label: "Available", tone: "live", downloadable: true },
   { key: "published", label: "Published", tone: "live", downloadable: true },

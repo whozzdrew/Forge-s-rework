@@ -9,6 +9,11 @@ import {
   type CustomStatusDefinition,
   type FooterSettings,
   type HomepageContent,
+  type MailCounts,
+  type MailDeliveryStatus,
+  type MailDirection,
+  type MailFolder,
+  type MailMessage,
   type MediaAsset,
   type NavigationSettings,
   type PartnersSettings,
@@ -202,6 +207,32 @@ async function initSchema() {
       entity_name TEXT NOT NULL,
       actor_email TEXT NOT NULL,
       created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS mail_messages (
+      id TEXT PRIMARY KEY,
+      mailbox TEXT NOT NULL DEFAULT 'hello@forgeapi.org',
+      folder TEXT NOT NULL DEFAULT 'inbox',
+      direction TEXT NOT NULL DEFAULT 'inbound',
+      from_email TEXT NOT NULL,
+      from_name TEXT NOT NULL DEFAULT '',
+      to_email TEXT NOT NULL,
+      cc TEXT NOT NULL DEFAULT '',
+      bcc TEXT NOT NULL DEFAULT '',
+      reply_to TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL DEFAULT '(No subject)',
+      body_text TEXT NOT NULL DEFAULT '',
+      body_html TEXT NOT NULL DEFAULT '',
+      snippet TEXT NOT NULL DEFAULT '',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      is_starred INTEGER NOT NULL DEFAULT 0,
+      thread_id TEXT NOT NULL DEFAULT '',
+      message_id_header TEXT NOT NULL DEFAULT '',
+      in_reply_to TEXT NOT NULL DEFAULT '',
+      provider_id TEXT NOT NULL DEFAULT '',
+      delivery_status TEXT NOT NULL DEFAULT 'received',
+      error_message TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     )`,
   ]);
 
@@ -1034,6 +1065,60 @@ async function seedIfEmpty() {
       ["initialized", "system", "Forge Platform & Ecosystem", "system", now]
     );
   }
+
+  // 7. Seed welcome mail in hello@forgeapi.org inbox
+  const mailCountRow = await queryOne<{ c: number | string }>(
+    "SELECT COUNT(*) as c FROM mail_messages"
+  );
+  if (Number(mailCountRow?.c || 0) === 0) {
+    const welcomeId = "welcome-hello-forge";
+    const welcomeText = [
+      "Welcome to Forge Mail (hello@forgeapi.org).",
+      "",
+      "This mailbox is built directly into your Forge Admin Console and supports real sending and receiving via Resend (free tier) or Cloudflare Email Routing.",
+      "",
+      "Quick Setup Checklist:",
+      "1. Sending (Resend): Create a free account at resend.com, verify your domain forgeapi.org (SPF/DKIM DNS records), and add RESEND_API_KEY to Vercel Environment Variables.",
+      "2. Receiving (Resend Inbound or Cloudflare Email Routing): Enable Inbound Receiving for forgeapi.org and point the webhook to:",
+      "   POST https://forgeapi.org/api/webhooks/mail",
+      "   Add RESEND_WEBHOOK_SECRET (from Resend Webhooks) or MAIL_WEBHOOK_SECRET (for Cloudflare Email Worker) to Vercel.",
+      "3. Redeploy on Vercel. Every email sent to hello@forgeapi.org will arrive right here in /admin/mail, and replies sent from /admin/mail will deliver directly from hello@forgeapi.org.",
+    ].join("\n");
+
+    await execute(
+      `INSERT INTO mail_messages (
+        id, mailbox, folder, direction, from_email, from_name, to_email, cc, bcc, reply_to,
+        subject, body_text, body_html, snippet, is_read, is_starred, thread_id,
+        message_id_header, in_reply_to, provider_id, delivery_status, error_message, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        welcomeId,
+        "hello@forgeapi.org",
+        "inbox",
+        "inbound",
+        "system@forgeapi.org",
+        "Forge System",
+        "hello@forgeapi.org",
+        "",
+        "",
+        "hello@forgeapi.org",
+        "Welcome to hello@forgeapi.org — Setup & Live Mail Guide",
+        welcomeText,
+        "",
+        "Welcome to Forge Mail (hello@forgeapi.org). Connect RESEND_API_KEY and your inbound webhook to send and receive real emails.",
+        0,
+        1,
+        welcomeId,
+        `<${welcomeId}@forgeapi.org>`,
+        "",
+        "system-seed",
+        "received",
+        "",
+        now,
+        now,
+      ]
+    );
+  }
 }
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -1337,4 +1422,227 @@ export async function getDashboardStats() {
     totalDownloads: Number(totalDownloads?.s || 0),
     recentActivity,
   };
+}
+
+export function mapMailRow(r: Record<string, unknown>): MailMessage {
+  return {
+    id: String(r.id),
+    mailbox: String(r.mailbox || "hello@forgeapi.org"),
+    folder: String(r.folder || "inbox") as MailFolder,
+    direction: String(r.direction || "inbound") as MailDirection,
+    from_email: String(r.from_email || ""),
+    from_name: String(r.from_name || ""),
+    to_email: String(r.to_email || ""),
+    cc: String(r.cc || ""),
+    bcc: String(r.bcc || ""),
+    reply_to: String(r.reply_to || ""),
+    subject: String(r.subject || "(No subject)"),
+    body_text: String(r.body_text || ""),
+    body_html: String(r.body_html || ""),
+    snippet: String(r.snippet || ""),
+    is_read: Boolean(Number(r.is_read || 0)),
+    is_starred: Boolean(Number(r.is_starred || 0)),
+    thread_id: String(r.thread_id || r.id),
+    message_id_header: String(r.message_id_header || ""),
+    in_reply_to: String(r.in_reply_to || ""),
+    provider_id: String(r.provider_id || ""),
+    delivery_status: String(r.delivery_status || "received") as MailDeliveryStatus,
+    error_message: String(r.error_message || ""),
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
+  };
+}
+
+export async function getMailMessages(options?: {
+  folder?: MailFolder | "starred" | "all";
+  q?: string;
+}): Promise<MailMessage[]> {
+  await ensureDb();
+  const folder = options?.folder || "inbox";
+  const q = (options?.q || "").trim().toLowerCase();
+
+  let rows: Record<string, unknown>[];
+  if (folder === "starred") {
+    rows = await queryAll<Record<string, unknown>>(
+      "SELECT * FROM mail_messages WHERE is_starred = 1 AND folder != 'trash' ORDER BY created_at DESC"
+    );
+  } else if (folder === "all") {
+    rows = await queryAll<Record<string, unknown>>(
+      "SELECT * FROM mail_messages ORDER BY created_at DESC"
+    );
+  } else {
+    rows = await queryAll<Record<string, unknown>>(
+      "SELECT * FROM mail_messages WHERE folder = ? ORDER BY created_at DESC",
+      [folder]
+    );
+  }
+
+  let items = rows.map(mapMailRow);
+  if (q) {
+    items = items.filter(
+      (m) =>
+        m.subject.toLowerCase().includes(q) ||
+        m.from_email.toLowerCase().includes(q) ||
+        m.from_name.toLowerCase().includes(q) ||
+        m.to_email.toLowerCase().includes(q) ||
+        m.body_text.toLowerCase().includes(q)
+    );
+  }
+  return items;
+}
+
+export async function getMailMessageById(id: string): Promise<MailMessage | null> {
+  await ensureDb();
+  const row = await queryOne<Record<string, unknown>>(
+    "SELECT * FROM mail_messages WHERE id = ?",
+    [id]
+  );
+  return row ? mapMailRow(row) : null;
+}
+
+export async function getMailThread(threadId: string): Promise<MailMessage[]> {
+  await ensureDb();
+  const rows = await queryAll<Record<string, unknown>>(
+    "SELECT * FROM mail_messages WHERE thread_id = ? ORDER BY created_at ASC",
+    [threadId]
+  );
+  return rows.map(mapMailRow);
+}
+
+export async function getMailCounts(): Promise<MailCounts> {
+  await ensureDb();
+  const [inbox, unread, starred, sent, drafts, archive, trash] = await Promise.all([
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM mail_messages WHERE folder = 'inbox'"),
+    queryOne<{ c: number | string }>(
+      "SELECT COUNT(*) as c FROM mail_messages WHERE folder = 'inbox' AND is_read = 0"
+    ),
+    queryOne<{ c: number | string }>(
+      "SELECT COUNT(*) as c FROM mail_messages WHERE is_starred = 1 AND folder != 'trash'"
+    ),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM mail_messages WHERE folder = 'sent'"),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM mail_messages WHERE folder = 'drafts'"),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM mail_messages WHERE folder = 'archive'"),
+    queryOne<{ c: number | string }>("SELECT COUNT(*) as c FROM mail_messages WHERE folder = 'trash'"),
+  ]);
+
+  return {
+    inbox: Number(inbox?.c || 0),
+    unread: Number(unread?.c || 0),
+    starred: Number(starred?.c || 0),
+    sent: Number(sent?.c || 0),
+    drafts: Number(drafts?.c || 0),
+    archive: Number(archive?.c || 0),
+    trash: Number(trash?.c || 0),
+  };
+}
+
+export async function findThreadIdForInbound(
+  inReplyTo: string,
+  subject: string
+): Promise<string | null> {
+  await ensureDb();
+  if (inReplyTo) {
+    const byHeader = await queryOne<{ thread_id: string }>(
+      "SELECT thread_id FROM mail_messages WHERE message_id_header = ? ORDER BY created_at DESC LIMIT 1",
+      [inReplyTo]
+    );
+    if (byHeader?.thread_id) return String(byHeader.thread_id);
+  }
+  const normalized = (subject || "").replace(/^(re|fwd):\s*/i, "").trim();
+  if (normalized) {
+    const bySubject = await queryOne<{ thread_id: string }>(
+      "SELECT thread_id FROM mail_messages WHERE LOWER(subject) = LOWER(?) OR LOWER(subject) = LOWER(?) ORDER BY created_at DESC LIMIT 1",
+      [normalized, `Re: ${normalized}`]
+    );
+    if (bySubject?.thread_id) return String(bySubject.thread_id);
+  }
+  return null;
+}
+
+export async function createMailMessage(
+  msg: Omit<MailMessage, "created_at" | "updated_at"> & {
+    created_at?: string;
+    updated_at?: string;
+  }
+): Promise<MailMessage> {
+  await ensureDb();
+  const now = new Date().toISOString();
+  const createdAt = msg.created_at || now;
+  const updatedAt = msg.updated_at || now;
+
+  await execute(
+    `INSERT INTO mail_messages (
+      id, mailbox, folder, direction, from_email, from_name, to_email, cc, bcc, reply_to,
+      subject, body_text, body_html, snippet, is_read, is_starred, thread_id,
+      message_id_header, in_reply_to, provider_id, delivery_status, error_message, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      msg.id,
+      msg.mailbox,
+      msg.folder,
+      msg.direction,
+      msg.from_email,
+      msg.from_name,
+      msg.to_email,
+      msg.cc,
+      msg.bcc,
+      msg.reply_to,
+      msg.subject,
+      msg.body_text,
+      msg.body_html,
+      msg.snippet,
+      msg.is_read ? 1 : 0,
+      msg.is_starred ? 1 : 0,
+      msg.thread_id || msg.id,
+      msg.message_id_header,
+      msg.in_reply_to,
+      msg.provider_id,
+      msg.delivery_status,
+      msg.error_message,
+      createdAt,
+      updatedAt,
+    ]
+  );
+
+  return {
+    ...msg,
+    thread_id: msg.thread_id || msg.id,
+    created_at: createdAt,
+    updated_at: updatedAt,
+  };
+}
+
+export async function updateMailMessage(
+  id: string,
+  patch: Partial<Pick<MailMessage, "folder" | "is_read" | "is_starred">>
+): Promise<MailMessage | null> {
+  await ensureDb();
+  const existing = await getMailMessageById(id);
+  if (!existing) return null;
+
+  const folder = patch.folder ?? existing.folder;
+  const isRead = patch.is_read !== undefined ? patch.is_read : existing.is_read;
+  const isStarred = patch.is_starred !== undefined ? patch.is_starred : existing.is_starred;
+  const now = new Date().toISOString();
+
+  await execute(
+    "UPDATE mail_messages SET folder = ?, is_read = ?, is_starred = ?, updated_at = ? WHERE id = ?",
+    [folder, isRead ? 1 : 0, isStarred ? 1 : 0, now, id]
+  );
+
+  return {
+    ...existing,
+    folder,
+    is_read: isRead,
+    is_starred: isStarred,
+    updated_at: now,
+  };
+}
+
+export async function deleteMailMessage(id: string): Promise<boolean> {
+  await ensureDb();
+  const existing = await getMailMessageById(id);
+  if (!existing) return false;
+  await execute("DELETE FROM mail_messages WHERE id = ?", [id]);
+  return true;
 }

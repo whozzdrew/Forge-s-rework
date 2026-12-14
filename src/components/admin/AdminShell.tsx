@@ -13,12 +13,14 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Mail,
   Megaphone,
   Palette,
 } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/admin/mail", label: "Mail", icon: Mail },
   { href: "/admin/projects", label: "Projects", icon: FolderKanban },
   { href: "/admin/services", label: "Services & Pricing", icon: Briefcase },
   { href: "/admin/advertising", label: "Advertise & Sponsors", icon: Megaphone },
@@ -33,10 +35,12 @@ const NAV_ITEMS = [
 export function AdminShell({
   userEmail,
   pendingContacts = 0,
+  unreadMail = 0,
   children,
 }: {
   userEmail: string;
   pendingContacts?: number;
+  unreadMail?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -83,6 +87,20 @@ export function AdminShell({
               >
                 <Icon size={16} />
                 <span style={{ flex: 1 }}>{item.label}</span>
+                {item.href === "/admin/mail" && unreadMail > 0 && (
+                  <span
+                    className="mono"
+                    style={{
+                      fontSize: 11,
+                      padding: "1px 6px",
+                      borderRadius: 4,
+                      background: "rgba(48, 209, 88, 0.2)",
+                      color: "#30D158",
+                    }}
+                  >
+                    {unreadMail}
+                  </span>
+                )}
                 {item.href === "/admin/contacts" && pendingContacts > 0 && (
                   <span
                     className="mono"
