@@ -27,6 +27,18 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function isDirectAssetUrl(url: string | null): boolean {
+  if (!url) return false;
+  const lower = url.toLowerCase().split("?")[0];
+  if (
+    lower.includes("/releases/download/") ||
+    lower.includes("/releases/latest/download/")
+  ) {
+    return true;
+  }
+  return /\.(exe|msi|dmg|pkg|appimage|deb|rpm|zip|tar\.gz|tgz|sh)$/.test(lower);
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -436,24 +448,30 @@ export default async function ProjectDetailPage({
                   )}
 
                   <div style={{ marginTop: "auto", paddingTop: 8 }}>
-                    <a
-                      href={`/api/downloads/${dl.id}`}
-                      target={dl.source_type === "external" ? "_blank" : undefined}
-                      rel={dl.source_type === "external" ? "noopener noreferrer" : undefined}
-                      className="btn btn-primary btn-sm"
-                    >
-                      {dl.source_type === "file" ? (
-                        <>
-                          <Download size={14} />
-                          Download {dl.version || ""}
-                        </>
-                      ) : (
-                        <>
-                          <ExternalLink size={14} />
-                          Open Official Download
-                        </>
-                      )}
-                    </a>
+                    {(() => {
+                      const instant =
+                        dl.source_type === "file" || isDirectAssetUrl(dl.external_url);
+                      return (
+                        <a
+                          href={`/api/downloads/${dl.id}`}
+                          target={instant ? undefined : "_blank"}
+                          rel={instant ? undefined : "noopener noreferrer"}
+                          className="btn btn-primary btn-sm"
+                        >
+                          {instant ? (
+                            <>
+                              <Download size={14} />
+                              Download {dl.version || ""}
+                            </>
+                          ) : (
+                            <>
+                              <ExternalLink size={14} />
+                              Open Official Download
+                            </>
+                          )}
+                        </a>
+                      );
+                    })()}
                   </div>
                 </div>
               ))}
